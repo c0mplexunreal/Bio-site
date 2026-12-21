@@ -80,8 +80,8 @@ const DNA_VERTEX_SHADER = /* glsl */ `
   uniform float uBass;
   uniform float uPixelRatio;
   uniform vec2 uPointer;
-  uniform float uPulseOrigin;
-  uniform float uPulseAge;
+  uniform float uHoldEnergy;
+  uniform vec2 uPulses[6]; // x: uOrigin [0..1], y: normalized age (0..1.05 active, >=2 inactive)
 
   varying float vDepth;
   varying float vKind;
@@ -98,13 +98,19 @@ const DNA_VERTEX_SHADER = /* glsl */ `
     float kind = aParam.w;
     vKind = kind;
 
-    // Bio-electric signal racing outward along both strands when clicking
+    // 6-slot simultaneous bio-electric wave ring buffer (overlapping pulses never interrupt each other)
     float pulseBoost = 0.0;
-    if (uPulseAge < 1.0 && kind < 2.5) {
-      float dist = abs(u - uPulseOrigin);
-      float front = uPulseAge * 1.05;
-      float band = exp(-pow((dist - front) * 11.0, 2.0));
-      pulseBoost = (1.0 - uPulseAge) * band;
+    if (kind < 2.5) {
+      for (int i = 0; i < 6; i++) {
+        float age = uPulses[i].y;
+        if (age < 1.05) {
+          float dist = abs(u - uPulses[i].x);
+          float front = age * 1.08;
+          float band = exp(-pow((dist - front) * 10.5, 2.0));
+          pulseBoost += (1.0 - min(age, 1.0)) * band;
+        }
+      }
+      pulseBoost = clamp(pulseBoost, 0.0, 1.75);
     }
 
     vec3 pos = vec3(0.0);
@@ -120,7 +126,8 @@ const DNA_VERTEX_SHADER = /* glsl */ `
 
       float ptrU = uPointer.x * 0.5 + 0.5;
       float ptrProx = exp(-pow((u - ptrU) * 4.5, 2.0));
-      carrierY += -uPointer.y * 0.62 * ptrProx;
+      carrierY += -uPointer.y * (0.62 + uHoldEnergy * 0.55) * ptrProx;
+      pulseBoost = clamp(pulseBoost + uHoldEnergy * ptrProx * 0.85, 0.0, 1.85);
 
       float baseRadius = (1.72 + 0.28 * sin(u * PI))
                        * (1.0 + uSurge * 0.22 + uBass * 0.42 + pulseBoost * 0.24 + uAudio * 0.11 * sin(u * 18.0 - uTime * 3.8));
@@ -221,8 +228,8 @@ const FILAMENT_VERTEX_SHADER = /* glsl */ `
   uniform float uAudio;
   uniform float uBass;
   uniform vec2 uPointer;
-  uniform float uPulseOrigin;
-  uniform float uPulseAge;
+  uniform float uHoldEnergy;
+  uniform vec2 uPulses[6];
 
   varying float vEdgeFade;
   varying float vDepth;
@@ -236,12 +243,14 @@ const FILAMENT_VERTEX_SHADER = /* glsl */ `
     vEdgeFade = pow(sin(clamp(u, 0.0, 1.0) * PI), 0.65);
 
     float pulseBoost = 0.0;
-    if (uPulseAge < 1.0) {
-      float dist = abs(u - uPulseOrigin);
-      float front = uPulseAge * 1.05;
-      pulseBoost = (1.0 - uPulseAge) * exp(-pow((dist - front) * 11.0, 2.0));
+    for (int i = 0; i < 6; i++) {
+      float age = uPulses[i].y;
+      if (age < 1.05) {
+        float dist = abs(u - uPulses[i].x);
+        float front = age * 1.08;
+        pulseBoost += (1.0 - min(age, 1.0)) * exp(-pow((dist - front) * 10.5, 2.0));
+      }
     }
-    vPulse = pulseBoost;
 
     float carrierY = sin(u * PI * 2.2 + uTime * 0.42) * 0.72
                    + cos(u * PI * 4.1 - uTime * 0.28) * 0.22;
@@ -249,7 +258,9 @@ const FILAMENT_VERTEX_SHADER = /* glsl */ `
 
     float ptrU = uPointer.x * 0.5 + 0.5;
     float ptrProx = exp(-pow((u - ptrU) * 4.5, 2.0));
-    carrierY += -uPointer.y * 0.62 * ptrProx;
+    carrierY += -uPointer.y * (0.62 + uHoldEnergy * 0.55) * ptrProx;
+    pulseBoost = clamp(pulseBoost + uHoldEnergy * ptrProx * 0.85, 0.0, 1.85);
+    vPulse = pulseBoost;
 
     float baseRadius = (1.72 + 0.28 * sin(u * PI))
                      * (1.0 + uSurge * 0.22 + uBass * 0.42 + pulseBoost * 0.24 + uAudio * 0.11 * sin(u * 18.0 - uTime * 3.8));
@@ -560,6 +571,8 @@ export function DnaWebGLScene({
       const targetAccent = new THREE.Color(initialPreset.accentHex)
       const targetSecondary = new THREE.Color(initialPreset.secondaryHex)
 
+      const pulseUniformVecs = Array.from({ length: 6 }, () => new THREE.Vector2(0.5, 2.0))
+
       const sharedUniforms = {
         uTime: { value: 0 },
         uSpin: { value: 0 },
@@ -568,8 +581,8 @@ export function DnaWebGLScene({
         uBass: { value: 0 },
         uPixelRatio: { value: dpr },
         uPointer: { value: new THREE.Vector2(0, 0) },
-        uPulseOrigin: { value: 0.5 },
-        uPulseAge: { value: 2.0 },
+        uHoldEnergy: { value: 0 },
+        uPulses: { value: pulseUniformVecs },
         uAccentColor: { value: currentAccent },
         uSecondaryColor: { value: currentSecondary },
       }
@@ -633,9 +646,26 @@ export function DnaWebGLScene({
 
       const pointerTarget = new THREE.Vector2(0, 0)
       const pointerSmooth = new THREE.Vector2(0, 0)
-      let pulseStartMs = -9999
+
+      // 6-slot simultaneous pulse ring buffer (overlapping waves never cancel prior waves)
+      const pulseSlots = Array.from({ length: 6 }, () => ({ origin: 0.5, startMs: -9999 }))
+      let nextPulseSlot = 0
+      let pointerHeld = false
+      let holdEnergy = 0
+      let lastEmitMs = 0
+      let lastEmitU = -1
+
       let spinPhase = 0
       let smoothAudio = 0
+
+      const emitPulse = (clientX: number, nowMs: number) => {
+        const uOrigin = Math.max(0, Math.min(1, clientX / Math.max(1, width)))
+        pulseSlots[nextPulseSlot].origin = uOrigin
+        pulseSlots[nextPulseSlot].startMs = nowMs
+        nextPulseSlot = (nextPulseSlot + 1) % pulseSlots.length
+        lastEmitMs = nowMs
+        lastEmitU = uOrigin
+      }
 
       // Instant chapter sync for reduced-motion mode
       snapStaticRef.current = () => {
@@ -659,19 +689,34 @@ export function DnaWebGLScene({
       }
 
       const onPointerMove = (e: PointerEvent) => {
-        if (e.pointerType !== 'mouse') return
         pointerTarget.x = (e.clientX / Math.max(1, width) - 0.5) * 2
         pointerTarget.y = (e.clientY / Math.max(1, height) - 0.5) * 2
+        if (pointerHeld && !reducedMotion) {
+          const nowMs = performance.now()
+          const u = Math.max(0, Math.min(1, e.clientX / Math.max(1, width)))
+          if (nowMs - lastEmitMs >= 125 || Math.abs(u - lastEmitU) >= 0.065) {
+            emitPulse(e.clientX, nowMs)
+          }
+        }
       }
 
       const onPointerLeave = () => {
         pointerTarget.set(0, 0)
+        pointerHeld = false
       }
 
       const onPointerDown = (e: PointerEvent) => {
         if (reducedMotion) return
-        sharedUniforms.uPulseOrigin.value = Math.max(0, Math.min(1, e.clientX / Math.max(1, width)))
-        pulseStartMs = performance.now()
+        const target = e.target as HTMLElement | null
+        if (target?.tagName === 'INPUT') return
+        pointerTarget.x = (e.clientX / Math.max(1, width) - 0.5) * 2
+        pointerTarget.y = (e.clientY / Math.max(1, height) - 0.5) * 2
+        pointerHeld = true
+        emitPulse(e.clientX, performance.now())
+      }
+
+      const onPointerUp = () => {
+        pointerHeld = false
       }
 
       const onResize = () => {
@@ -699,11 +744,17 @@ export function DnaWebGLScene({
       window.addEventListener('pointermove', onPointerMove, { passive: true })
       window.addEventListener('pointerleave', onPointerLeave, { passive: true })
       window.addEventListener('pointerdown', onPointerDown, { passive: true })
+      window.addEventListener('pointerup', onPointerUp, { passive: true })
+      window.addEventListener('pointercancel', onPointerUp, { passive: true })
+      window.addEventListener('blur', onPointerUp)
       cleanupFns.push(() => {
         window.removeEventListener('resize', onResize)
         window.removeEventListener('pointermove', onPointerMove)
         window.removeEventListener('pointerleave', onPointerLeave)
         window.removeEventListener('pointerdown', onPointerDown)
+        window.removeEventListener('pointerup', onPointerUp)
+        window.removeEventListener('pointercancel', onPointerUp)
+        window.removeEventListener('blur', onPointerUp)
       })
 
       let lastNow = performance.now()
@@ -732,21 +783,49 @@ export function DnaWebGLScene({
         const colorLerp = Math.min(1, dt * 2.8)
         currentAccent.lerp(targetAccent, colorLerp)
         currentSecondary.lerp(targetSecondary, colorLerp)
+        // Update 6-slot simultaneous pulse ring buffer + continuous hold energy stream
+        let activePulseSum = 0
+        for (let i = 0; i < pulseSlots.length; i++) {
+          const slot = pulseSlots[i]
+          const age = (now - slot.startMs) / 1400
+          if (age >= 0 && age <= 1.05) {
+            pulseUniformVecs[i].set(slot.origin, age)
+            activePulseSum += 1 - Math.min(age, 1)
+          } else {
+            pulseUniformVecs[i].set(slot.origin, 2.0)
+          }
+        }
+
+        const holdTarget = pointerHeld ? 1 : 0
+        holdEnergy += (holdTarget - holdEnergy) * Math.min(1, dt * (pointerHeld ? 9 : 4.5))
+        sharedUniforms.uHoldEnergy.value = holdEnergy
+
+        // While holding pointer down without moving, keep emitting smooth rhythmic energy waves
+        if (pointerHeld && !reducedMotion && now - lastEmitMs >= 260) {
+          const clientX = (pointerTarget.x * 0.5 + 0.5) * width
+          emitPulse(clientX, now)
+        }
+
         bloomPass.strength +=
-          (preset.bloomStrength + surgeRef.current * 0.38 + liveBass * 0.56 - bloomPass.strength) *
+          (preset.bloomStrength +
+            surgeRef.current * 0.38 +
+            liveBass * 0.56 +
+            Math.min(0.32, activePulseSum * 0.12 + holdEnergy * 0.16) -
+            bloomPass.strength) *
           Math.min(1, dt * 8)
 
         spinPhase +=
           dt *
-          (0.42 + smoothAudio * 0.45 + liveBass * 1.45 + surgeRef.current * 3.8 * spinDirRef.current)
+          (0.42 +
+            smoothAudio * 0.45 +
+            liveBass * 1.45 +
+            holdEnergy * 0.55 +
+            surgeRef.current * 3.8 * spinDirRef.current)
         sharedUniforms.uTime.value += dt
         sharedUniforms.uSpin.value = spinPhase + progressRef.current * Math.PI * 1.15
         sharedUniforms.uSurge.value = surgeRef.current
         sharedUniforms.uAudio.value = smoothAudio
         sharedUniforms.uBass.value = liveBass
-
-        const pulseAge = (now - pulseStartMs) / 1350
-        sharedUniforms.uPulseAge.value = pulseAge >= 0 && pulseAge <= 1.05 ? pulseAge : 2.0
 
         targetCamPos.set(
           preset.pos[0] + pointerSmooth.x * 1.15,
