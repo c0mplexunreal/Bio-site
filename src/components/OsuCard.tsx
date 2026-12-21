@@ -122,7 +122,7 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
               src={profile.coverUrl}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-12 grayscale"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
             />
             <div
               aria-hidden="true"
@@ -136,14 +136,14 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
             <div className="relative shrink-0">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-2 rounded-2xl bg-pink-400/15 opacity-0 blur-xl transition-opacity duration-500 group-hover/avatar:opacity-100"
+                className="pointer-events-none absolute -inset-2 rounded-2xl bg-pink-400/24 opacity-75 blur-xl transition-opacity duration-500 group-hover/avatar:opacity-100"
               />
-              <div className="relative h-20 w-20 rounded-2xl bg-gradient-to-b from-white/25 via-white/10 to-white/[0.03] p-[3px] shadow-[0_14px_30px_-12px_rgba(0,0,0,0.92)]">
+              <div className="relative h-20 w-20 rounded-2xl bg-gradient-to-b from-pink-300/35 via-white/15 to-white/[0.04] p-[3px] shadow-[0_0_26px_-6px_rgba(244,114,182,0.4),0_14px_30px_-12px_rgba(0,0,0,0.92)]">
                 <div className="relative h-full w-full overflow-hidden rounded-[13px] bg-[#0a0a0d]">
                   <img
                     src={profile.avatarUrl}
                     alt={profile.username}
-                    className="h-full w-full object-cover grayscale contrast-[1.06] transition-all duration-500 ease-out group-hover/avatar:scale-105 group-hover/avatar:grayscale-0"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/avatar:scale-105"
                   />
                   <div
                     aria-hidden="true"

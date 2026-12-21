@@ -595,7 +595,6 @@ export default function App() {
                       src={SITE_CONFIG.artwork.portrait}
                       alt="c0mplex featured portrait"
                       frameLabel={SITE_CONFIG.artwork.frameLabel}
-                      frameMeta={SITE_CONFIG.artwork.frameMeta}
                       className="mx-auto max-w-xs sm:max-w-sm lg:max-w-none"
                     />
                   </div>

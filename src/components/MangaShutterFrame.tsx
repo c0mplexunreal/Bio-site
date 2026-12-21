@@ -4,7 +4,7 @@ interface MangaShutterFrameProps {
   src: string
   alt: string
   frameLabel: string
-  frameMeta: string
+  frameMeta?: string
   className?: string
 }
 
@@ -19,7 +19,6 @@ export function MangaShutterFrame({
   src,
   alt,
   frameLabel,
-  frameMeta,
   className = '',
 }: MangaShutterFrameProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null)
@@ -183,16 +182,6 @@ export function MangaShutterFrame({
       {/* Top Cinema Frame Registration Bar */}
       <figcaption className="flex items-center justify-between border-b border-white/10 px-3.5 py-2.5 font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
         <span>{frameLabel}</span>
-        <span className="inline-flex items-center gap-2">
-          <span
-            className={`h-1.5 w-1.5 rounded-full transition-colors duration-500 ${
-              chromaActive ? 'bg-pink-300' : 'bg-white/35'
-            }`}
-          />
-          <span className={chromaActive ? 'text-ink' : 'text-muted/80'}>
-            {chromaActive ? 'CHROMA' : frameMeta}
-          </span>
-        </span>
       </figcaption>
 
       {/* Interactive Dual-Layer Optical Color Iris Viewport */}

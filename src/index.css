@@ -107,6 +107,41 @@ body {
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
 }
 
+/* 3D Vinyl Record spin & concentric micro-grooves */
+@keyframes vinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-spin {
+  animation: vinylSpin 5.4s linear infinite;
+}
+
+.vinyl-grooves {
+  background:
+    conic-gradient(
+      from 35deg,
+      rgba(255, 255, 255, 0.2) 0deg,
+      rgba(255, 255, 255, 0.02) 38deg,
+      rgba(255, 255, 255, 0) 90deg,
+      rgba(255, 255, 255, 0.16) 172deg,
+      rgba(255, 255, 255, 0.02) 216deg,
+      rgba(255, 255, 255, 0) 290deg,
+      rgba(255, 255, 255, 0.2) 360deg
+    ),
+    repeating-radial-gradient(
+      circle at center,
+      #09090c 0px,
+      #09090c 1.4px,
+      #1d1d26 2.1px,
+      #0d0d12 2.9px
+    );
+}
+
 /* Subtle optical silver glare for editorial panels */
 .editorial-glare {
   position: relative;

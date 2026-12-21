@@ -7,15 +7,22 @@ interface MusicDockProps {
   audio: SiteAudioController
   /** Wait until IntroCurtain parts before sliding in the invite card */
   ready: boolean
-  /** Active chapter index (0..3) for subtle matching hairline accent */
+  /** Active chapter index (0..3) for subtle matching hairline & glow accent */
   chapterIdx: number
 }
 
 const ACCENT_LINE = [
-  'bg-white/70', // 00:00 INTRO
-  'bg-sky-300/80', // 00:15 CERNIA
-  'bg-pink-300/80', // 00:30 OSU!
-  'bg-white/70', // 00:45 ARCHIVE
+  'bg-white/75', // 00:00 INTRO
+  'bg-sky-300/85', // 00:15 CERNIA
+  'bg-pink-300/85', // 00:30 OSU!
+  'bg-white/75', // 00:45 ARCHIVE
+] as const
+
+const ACCENT_GLOW = [
+  'rgba(244, 244, 246, 0.36)',
+  'rgba(125, 211, 252, 0.45)',
+  'rgba(249, 168, 212, 0.45)',
+  'rgba(244, 244, 246, 0.36)',
 ] as const
 
 function formatClock(sec: number): string {
@@ -25,9 +32,263 @@ function formatClock(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+interface VinylSleeve3DProps {
+  coverUrl: string
+  title: string
+  playing: boolean
+  glowColor: string
+  size?: 'sm' | 'md'
+  onToggle?: () => void
+}
+
+/**
+ * Interactive 3D Vinyl Sleeve + Sliding Spinning Vinyl Record:
+ * - Full-color square album sleeve on left (elevated at +Z)
+ * - Concentric-grooved black vinyl record peeking out on right (-Z), sliding
+ *   further out and spinning smoothly when playing (pausing cleanly at angle)
+ * - Real-time damped 3D mouse tilt (rotateX/rotateY) and dynamic specular sheen
+ *   whenever the cursor moves over the sleeve or vinyl disc
+ */
+function VinylSleeve3D({
+  coverUrl,
+  title,
+  playing,
+  glowColor,
+  size = 'sm',
+  onToggle,
+}: VinylSleeve3DProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null)
+  const rigRef = useRef<HTMLDivElement | null>(null)
+  const glareRef = useRef<HTMLDivElement | null>(null)
+  const discHoverRef = useRef<HTMLDivElement | null>(null)
+
+  const physRef = useRef({
+    rx: 0,
+    ry: 0,
+    trx: 0,
+    try: 0,
+    gx: 30,
+    gy: 20,
+    tgx: 30,
+    tgy: 20,
+    discNudge: 0,
+    targetNudge: 0,
+    active: false,
+  })
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) return
+
+    let raf = 0
+    const tick = () => {
+      const p = physRef.current
+      p.rx += (p.trx - p.rx) * 0.14
+      p.ry += (p.try - p.ry) * 0.14
+      p.gx += (p.tgx - p.gx) * 0.14
+      p.gy += (p.tgy - p.gy) * 0.14
+      p.discNudge += (p.targetNudge - p.discNudge) * 0.14
+
+      if (rigRef.current) {
+        rigRef.current.style.transform = `rotateX(${p.rx.toFixed(2)}deg) rotateY(${p.ry.toFixed(2)}deg)`
+      }
+      if (glareRef.current) {
+        glareRef.current.style.background = `radial-gradient(circle at ${p.gx.toFixed(1)}% ${p.gy.toFixed(1)}%, rgba(255,255,255,0.34), rgba(255,255,255,0.06) 44%, transparent 72%)`
+        glareRef.current.style.opacity = p.active ? '1' : '0.45'
+      }
+      if (discHoverRef.current) {
+        discHoverRef.current.style.transform = `translate3d(${p.discNudge.toFixed(2)}px, 0, -4px)`
+      }
+
+      const settled =
+        !p.active &&
+        Math.abs(p.rx) < 0.05 &&
+        Math.abs(p.ry) < 0.05 &&
+        Math.abs(p.discNudge) < 0.05
+
+      if (!settled) {
+        raf = window.requestAnimationFrame(tick)
+      } else {
+        raf = 0
+      }
+    }
+
+    const startLoop = () => {
+      if (!raf) raf = window.requestAnimationFrame(tick)
+    }
+
+    const el = wrapRef.current
+    if (!el) return
+
+    const onMove = (e: PointerEvent) => {
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1))
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1))
+      const p = physRef.current
+      p.active = true
+      p.trx = -ny * 18
+      p.try = nx * 24
+      p.tgx = (nx * 0.5 + 0.5) * 100
+      p.tgy = (ny * 0.5 + 0.5) * 100
+      // Nudge vinyl disc further out smoothly when touching/hovering the right vinyl side
+      p.targetNudge = nx > -0.1 ? 6 + nx * 6 : 2
+      startLoop()
+    }
+
+    const onLeave = () => {
+      const p = physRef.current
+      p.active = false
+      p.trx = 0
+      p.try = 0
+      p.tgx = 30
+      p.tgy = 20
+      p.targetNudge = 0
+      startLoop()
+    }
+
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerleave', onLeave)
+    return () => {
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerleave', onLeave)
+      if (raf) window.cancelAnimationFrame(raf)
+    }
+  }, [])
+
+  const isMd = size === 'md'
+  // Sleeve square + right-side space for the peeking vinyl record
+  const sleevePx = isMd ? 'h-16 w-16' : 'h-12 w-12'
+  const wrapWidth = isMd ? 'w-[104px] h-16' : 'w-[80px] h-12'
+  const labelSize = isMd ? 'h-7 w-7' : 'h-5 w-5'
+  const holeSize = isMd ? 'h-1.5 w-1.5' : 'h-1 w-1'
+
+  return (
+    <div
+      ref={wrapRef}
+      onClick={onToggle}
+      role={onToggle ? 'button' : undefined}
+      tabIndex={onToggle ? 0 : undefined}
+      onKeyDown={
+        onToggle
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onToggle()
+              }
+            }
+          : undefined
+      }
+      aria-label={onToggle ? (playing ? `Pause ${title}` : `Play ${title}`) : undefined}
+      style={{ perspective: '680px' }}
+      className={`relative shrink-0 select-none ${wrapWidth} ${onToggle ? 'cursor-pointer' : ''}`}
+    >
+      {/* 3D Tilting Assembly */}
+      <div
+        ref={rigRef}
+        style={{ transformStyle: 'preserve-3d' }}
+        className="relative h-full w-full will-change-transform"
+      >
+        {/* Ambient Full-Color Glow Behind Vinyl & Sleeve */}
+        <div
+          aria-hidden="true"
+          style={{
+            background: `radial-gradient(circle, ${glowColor} 0%, transparent 72%)`,
+            transform: 'translateZ(-16px)',
+          }}
+          className={`pointer-events-none absolute -inset-2.5 rounded-full blur-lg transition-opacity duration-500 ${
+            playing ? 'opacity-95' : 'opacity-55'
+          }`}
+        />
+
+        {/* Peeking 3D Vinyl Record (slides further out & spins when playing) */}
+        <div
+          ref={discHoverRef}
+          style={{ transform: 'translate3d(0px, 0, -4px)' }}
+          className={`pointer-events-none absolute top-0 left-0 ${sleevePx}`}
+        >
+          <div
+            className="h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              transform: playing ? 'translateX(56%)' : 'translateX(38%)',
+            }}
+          >
+            <div
+              style={{
+                animationPlayState: playing ? 'running' : 'paused',
+                boxShadow: playing
+                  ? `0 0 18px -2px ${glowColor}, 0 8px 18px rgba(0,0,0,0.85)`
+                  : '0 6px 14px rgba(0,0,0,0.8)',
+              }}
+              className="vinyl-spin vinyl-grooves relative flex h-full w-full items-center justify-center rounded-full border border-white/20"
+            >
+              {/* Inner Grooved Reflection Ring */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-[14%] rounded-full border border-white/8"
+              />
+              {/* Full-Color Center Record Label */}
+              <div
+                className={`relative ${labelSize} overflow-hidden rounded-full border border-white/25 bg-black shadow-inner`}
+              >
+                <img
+                  src={coverUrl}
+                  alt=""
+                  draggable={false}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              {/* Metallic Spindle Hole */}
+              <span
+                aria-hidden="true"
+                className={`absolute ${holeSize} rounded-full border border-white/45 bg-[#070708]`}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Front 3D Full-Color Album Sleeve */}
+        <div
+          style={{
+            transform: 'translateZ(10px)',
+            boxShadow: playing
+              ? `0 0 22px -6px ${glowColor}, 6px 10px 22px rgba(0,0,0,0.88)`
+              : '4px 8px 18px rgba(0,0,0,0.85)',
+          }}
+          className={`relative ${sleevePx} overflow-hidden border border-white/25 bg-[#0b0b0f]`}
+        >
+          <img
+            src={coverUrl}
+            alt={title}
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
+
+          {/* Right-edge cardboard opening shadow so the vinyl feels physically tucked inside */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-2 bg-gradient-to-l from-black/65 to-transparent"
+          />
+
+          {/* Dynamic 3D Specular Sleeve Glare tracking pointer */}
+          <div
+            ref={glareRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-45 transition-opacity duration-300"
+            style={{
+              background:
+                'radial-gradient(circle at 30% 20%, rgba(255,255,255,0.28), rgba(255,255,255,0.04) 44%, transparent 72%)',
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /**
  * Top-right Floating Soundtrack Invite Card that morphs seamlessly into a
- * compact Mini Audio Dock with hover/tap seek & volume controls across all 4 chapters.
+ * 3D Interactive Vinyl Sleeve Peek Mini Dock with hover/tap seek & volume tray.
  */
 export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
   const { music } = SITE_CONFIG
@@ -36,7 +297,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
   const cardRef = useRef<HTMLDivElement | null>(null)
   const closeTimerRef = useRef<number | null>(null)
 
-  // Slide in Floating Invite Card ~950ms after page entrance settles
   useEffect(() => {
     if (!ready || mode !== 'hidden') return
     const timer = window.setTimeout(() => {
@@ -45,7 +305,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     return () => window.clearTimeout(timer)
   }, [ready, mode])
 
-  // Smooth GSAP entrance for invite card and dock morph
   useLayoutEffect(() => {
     if (mode === 'hidden' || !canAnimate()) return
     const el = cardRef.current
@@ -75,6 +334,7 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
   if (mode === 'hidden') return null
 
   const accentLineClass = ACCENT_LINE[chapterIdx] ?? ACCENT_LINE[0]
+  const glowColor = ACCENT_GLOW[chapterIdx] ?? ACCENT_GLOW[0]
   const progressPct = audio.duration > 0 ? Math.min(100, (audio.currentTime / audio.duration) * 100) : 0
 
   const handleAcceptInvite = async () => {
@@ -98,25 +358,24 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
     closeTimerRef.current = window.setTimeout(() => {
       setTrayOpen(false)
-    }, 220)
+    }, 240)
   }
 
-  // PHASE 1: FLOATING INVITE CARD (TOP-RIGHT)
+  // PHASE 1: FLOATING VINYL INVITE CARD (TOP-RIGHT)
   if (mode === 'invite') {
     return (
       <aside
         ref={cardRef}
         aria-label="Soundtrack listening invitation"
-        className="fixed top-3.5 right-4 z-40 w-[292px] border border-white/18 bg-panel/92 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] backdrop-blur-md sm:top-5 sm:right-6 sm:w-[320px]"
+        className="fixed top-3.5 right-4 z-40 w-[308px] border border-white/18 bg-panel/92 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] backdrop-blur-md sm:top-5 sm:right-6 sm:w-[342px]"
       >
-        {/* Dynamic chapter hairline accent */}
         <div aria-hidden="true" className={`h-[1.5px] w-full transition-colors duration-500 ${accentLineClass}`} />
 
         <div className="p-3.5">
           <div className="flex items-center justify-between gap-2 font-mono text-[9px] tracking-[0.24em] text-muted uppercase">
             <span className="inline-flex items-center gap-1.5 text-ink/90">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink" />
-              SOUNDTRACK // PREVIEW
+              VINYL // PREVIEW
             </span>
             <button
               type="button"
@@ -128,27 +387,28 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
             </button>
           </div>
 
-          <div className="mt-3 flex items-center gap-3">
-            <div className="group/art relative h-14 w-14 shrink-0 overflow-hidden border border-white/15 bg-black">
-              <img
-                src={music.coverUrl}
-                alt={music.title}
-                className="h-full w-full object-cover grayscale-[30%] transition-all duration-500 group-hover/art:scale-105 group-hover/art:grayscale-0"
-              />
-            </div>
+          <div className="mt-3 flex items-center gap-3.5">
+            <VinylSleeve3D
+              coverUrl={music.coverUrl}
+              title={music.title}
+              playing={audio.playing}
+              glowColor={glowColor}
+              size="md"
+              onToggle={() => void handleAcceptInvite()}
+            />
 
             <div className="min-w-0 flex-1">
               <p className="truncate font-display text-sm font-bold text-ink">{music.title}</p>
               <p className="mt-0.5 truncate font-mono text-[10px] tracking-[0.08em] text-muted">
                 {music.artist}
               </p>
-              <p className="mt-1 font-mono text-[9px] tracking-[0.12em] text-muted/80 uppercase">
+              <p className="mt-1.5 font-mono text-[9px] tracking-[0.12em] text-muted/85 uppercase">
                 REACTIVE 3D AUDIO
               </p>
             </div>
           </div>
 
-          <div className="mt-3.5 flex items-center gap-2">
+          <div className="mt-4 flex items-center gap-2">
             <button
               type="button"
               onClick={handleAcceptInvite}
@@ -157,7 +417,7 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
               <svg className="h-2.5 w-2.5 fill-current" viewBox="0 0 12 12" aria-hidden="true">
                 <path d="M2.5 1.5v9l8-4.5-8-4.5z" />
               </svg>
-              <span>LISTEN NOW</span>
+              <span>SPIN VINYL</span>
             </button>
             <button
               type="button"
@@ -172,49 +432,43 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     )
   }
 
-  // PHASE 2: COMPACT MINI AUDIO DOCK (TOP-RIGHT) WITH HOVER/TAP CONTROL TRAY
+  // PHASE 2: COMPACT 3D VINYL SLEEVE PEEK MINI DOCK (TOP-RIGHT)
   return (
     <div
       ref={cardRef}
       onPointerEnter={openTray}
       onPointerLeave={scheduleCloseTray}
-      className="fixed top-3.5 right-4 z-40 flex flex-col items-end sm:top-5 sm:right-6"
+      className="fixed top-3.5 right-4 z-40 flex flex-col items-end sm:top-4 sm:right-6"
     >
-      {/* Compact Top-Right Dock Pill */}
-      <div className="relative flex h-10 items-center gap-2.5 border border-white/15 bg-panel/90 pr-2 pl-1.5 shadow-[0_14px_38px_-16px_rgba(0,0,0,0.95)] backdrop-blur-md transition-colors hover:border-white/35">
+      {/* Compact 3D Vinyl Sleeve Peek Dock */}
+      <div className="relative flex items-center gap-3 border border-white/15 bg-panel/88 py-1.5 pr-2 pl-2 shadow-[0_14px_38px_-16px_rgba(0,0,0,0.95)] backdrop-blur-md transition-colors hover:border-white/35">
         <div
           aria-hidden="true"
           className={`absolute inset-x-0 top-0 h-[1.5px] transition-opacity duration-500 ${accentLineClass} ${
-            audio.playing ? 'opacity-100' : 'opacity-35'
+            audio.playing ? 'opacity-100' : 'opacity-45'
           }`}
         />
 
-        {/* Cover Art Miniature */}
-        <button
-          type="button"
-          onClick={() => void audio.toggle()}
-          aria-label={audio.playing ? 'Pause soundtrack' : 'Play soundtrack'}
-          className="relative h-7 w-7 shrink-0 cursor-pointer overflow-hidden border border-white/15 bg-black"
-        >
-          <img
-            src={music.coverUrl}
-            alt={music.title}
-            className={`h-full w-full object-cover transition-all duration-500 ${
-              audio.playing ? 'scale-105 grayscale-0' : 'grayscale opacity-75'
-            }`}
-          />
-        </button>
+        {/* Interactive 3D Album Sleeve + Peeking Spinning Vinyl Disc */}
+        <VinylSleeve3D
+          coverUrl={music.coverUrl}
+          title={music.title}
+          playing={audio.playing}
+          glowColor={glowColor}
+          size="sm"
+          onToggle={() => void audio.toggle()}
+        />
 
         {/* Track Label & Mini Status */}
         <button
           type="button"
           onClick={() => setTrayOpen((v) => !v)}
-          className="hidden max-w-[138px] cursor-pointer text-left sm:block"
+          className="hidden max-w-[132px] cursor-pointer text-left sm:block"
         >
           <p className="truncate font-mono text-[10px] font-medium leading-none text-ink">
             {music.title}
           </p>
-          <p className="mt-1 flex items-center gap-1.5 font-mono text-[8px] tracking-[0.16em] text-muted uppercase">
+          <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[8px] tracking-[0.16em] text-muted uppercase">
             {audio.playing && !audio.muted ? (
               <>
                 <span className="inline-flex h-2 items-end gap-[1.5px]" aria-hidden="true">
@@ -222,7 +476,7 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
                   <span className="eq-bar eq-bar-2 h-full w-[1.5px] bg-ink" />
                   <span className="eq-bar eq-bar-3 h-full w-[1.5px] bg-ink" />
                 </span>
-                <span>PLAYING</span>
+                <span>SPINNING</span>
               </>
             ) : (
               <span>{audio.muted ? 'MUTED' : 'PAUSED'}</span>
@@ -230,11 +484,11 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           </p>
         </button>
 
-        {/* Play / Pause Toggle Button */}
+        {/* Play / Pause Button */}
         <button
           type="button"
           onClick={() => void audio.toggle()}
-          aria-label={audio.playing ? 'Pause soundtrack' : 'Play soundtrack'}
+          aria-label={audio.playing ? 'Pause vinyl' : 'Play vinyl'}
           className="flex h-7 w-7 cursor-pointer items-center justify-center border border-white/15 bg-canvas/70 text-ink transition-colors hover:border-white/50 hover:bg-ink hover:text-canvas"
         >
           {audio.playing ? (
@@ -249,7 +503,7 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           )}
         </button>
 
-        {/* Expand Tray Button (especially handy on mobile touch) */}
+        {/* Expand Controls Button */}
         <button
           type="button"
           onClick={() => setTrayOpen((v) => !v)}
@@ -272,22 +526,20 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
 
       {/* Expandable Seek & Volume Control Tray */}
       <div
-        className={`mt-1.5 w-[264px] origin-top-right border border-white/15 bg-panel/95 p-3 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] backdrop-blur-md transition-all duration-200 ${
+        className={`mt-1.5 w-[274px] origin-top-right border border-white/15 bg-panel/95 p-3 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] backdrop-blur-md transition-all duration-200 ${
           trayOpen
             ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
             : 'pointer-events-none -translate-y-1.5 scale-95 opacity-0'
         }`}
       >
-        <div className="flex items-center gap-2.5">
-          <img
-            src={music.coverUrl}
-            alt={music.title}
-            className="h-10 w-10 shrink-0 border border-white/12 object-cover"
-          />
-          <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <p className="truncate font-display text-xs font-bold text-ink">{music.title}</p>
             <p className="truncate font-mono text-[10px] text-muted">{music.artist}</p>
           </div>
+          <span className="shrink-0 font-mono text-[9px] tracking-[0.16em] text-muted uppercase">
+            33 RPM
+          </span>
         </div>
 
         {/* Interactive Seek Progress Bar */}

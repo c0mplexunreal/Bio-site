@@ -68,7 +68,6 @@ export const SITE_CONFIG = {
   artwork: {
     portrait: '/art/portrait.jpg',
     frameLabel: 'FRAME 01 // PORTRAIT',
-    frameMeta: 'HOVER FOR COLOR',
   },
 
   music: {

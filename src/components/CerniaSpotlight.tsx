@@ -176,15 +176,15 @@ export function CerniaSpotlight() {
               <div className="relative shrink-0">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-2 rounded-2xl bg-sky-400/15 opacity-0 blur-xl transition-opacity duration-500 group-hover/logo:opacity-100"
+                  className="pointer-events-none absolute -inset-2 rounded-2xl bg-sky-400/22 opacity-70 blur-xl transition-opacity duration-500 group-hover/logo:opacity-100"
                 />
-                <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-b from-white/25 via-white/10 to-white/[0.03] p-[3px] shadow-[0_12px_28px_-10px_rgba(0,0,0,0.9)]">
+                <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-b from-sky-300/35 via-white/15 to-white/[0.04] p-[3px] shadow-[0_0_24px_-6px_rgba(125,211,252,0.35),0_12px_28px_-10px_rgba(0,0,0,0.9)]">
                   <div className="relative h-full w-full overflow-hidden rounded-[13px] bg-[#0a0c12]">
                     <img
                       src={cernia.logoPath}
                       alt={cernia.name}
                       loading="eager"
-                      className="h-full w-full object-cover grayscale contrast-[1.08] transition-all duration-500 ease-out group-hover/logo:scale-105 group-hover/logo:grayscale-0"
+                      className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/logo:scale-105"
                     />
                     <div
                       aria-hidden="true"
@@ -296,22 +296,22 @@ export function CerniaSpotlight() {
           </div>
 
           {/* Browser-Framed High-Res Screenshot Viewport */}
-          <div className="group/album relative mt-2.5 overflow-hidden border border-white/15 bg-[#060a12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.95)]">
+          <div className="group/album relative mt-2.5 overflow-hidden border border-sky-300/22 bg-[#060a12] shadow-[0_0_34px_-12px_rgba(125,211,252,0.22),0_20px_50px_-24px_rgba(0,0,0,0.95)] transition-shadow duration-500 hover:shadow-[0_0_44px_-10px_rgba(125,211,252,0.34),0_20px_50px_-24px_rgba(0,0,0,0.95)]">
             {/* Minimalist Cinema Browser Chrome */}
             <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#0b111d] px-3 py-1.5">
               <div className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="h-2 w-2 rounded-full bg-white/20 transition-colors duration-500 group-hover/album:bg-rose-400/80" />
-                <span className="h-2 w-2 rounded-full bg-white/20 transition-colors duration-500 group-hover/album:bg-amber-300/80" />
-                <span className="h-2 w-2 rounded-full bg-white/20 transition-colors duration-500 group-hover/album:bg-emerald-400/80" />
+                <span className="h-2 w-2 rounded-full bg-rose-400/85 shadow-[0_0_8px_rgba(251,113,133,0.55)]" />
+                <span className="h-2 w-2 rounded-full bg-amber-300/85 shadow-[0_0_8px_rgba(252,211,77,0.5)]" />
+                <span className="h-2 w-2 rounded-full bg-emerald-400/85 shadow-[0_0_8px_rgba(52,211,153,0.55)]" />
               </div>
 
               <div className="flex min-w-0 items-center gap-1.5 rounded-sm border border-white/8 bg-black/45 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.06em] text-muted">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/90" />
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/90 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
                 <span className="truncate">{current.route}</span>
               </div>
 
-              <span className="hidden font-mono text-[9px] tracking-[0.2em] text-muted/75 uppercase sm:inline">
-                HOVER COLOR
+              <span className="hidden font-mono text-[9px] tracking-[0.2em] text-sky-300/80 uppercase sm:inline">
+                LIVE UI
               </span>
             </div>
 
@@ -328,7 +328,7 @@ export function CerniaSpotlight() {
                   alt={`Cernia - ${current.title}`}
                   loading="eager"
                   decoding="async"
-                  className="h-full w-full object-cover object-top grayscale-[80%] contrast-[1.06] transition-[filter,transform] duration-700 ease-out group-hover/album:scale-[1.02] group-hover/album:grayscale-0 group-hover/album:contrast-100"
+                  className="h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover/album:scale-[1.02]"
                 />
               </div>
 
@@ -393,8 +393,8 @@ export function CerniaSpotlight() {
                     aria-label={`View ${s.title}`}
                     className={`group/thumb relative aspect-[16/10] cursor-pointer overflow-hidden border text-left transition-all duration-300 ${
                       active
-                        ? 'border-white/80 bg-panel ring-1 ring-white/25'
-                        : 'border-white/12 bg-panel/60 opacity-65 hover:border-white/40 hover:opacity-100'
+                        ? 'border-sky-300/75 bg-panel ring-1 ring-sky-300/30 shadow-[0_0_16px_-4px_rgba(125,211,252,0.45)]'
+                        : 'border-white/15 bg-panel/70 opacity-75 hover:border-white/45 hover:opacity-100'
                     }`}
                   >
                     <img
@@ -402,10 +402,8 @@ export function CerniaSpotlight() {
                       alt={s.title}
                       loading="eager"
                       decoding="async"
-                      className={`h-full w-full object-cover object-top transition-all duration-500 ease-out ${
-                        active
-                          ? 'scale-[1.02] grayscale-0'
-                          : 'grayscale group-hover/thumb:scale-[1.04] group-hover/thumb:grayscale-0'
+                      className={`h-full w-full object-cover object-top transition-transform duration-500 ease-out ${
+                        active ? 'scale-[1.02]' : 'group-hover/thumb:scale-[1.04]'
                       }`}
                     />
                     <div

@@ -118,11 +118,11 @@ export function DiscordRpcCard({
       {/* Identity & Status Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-3.5">
-          <div className="relative h-11 w-11 shrink-0 rounded-xl bg-gradient-to-b from-white/20 to-white/[0.04] p-[2px]">
+          <div className="relative h-11 w-11 shrink-0 rounded-xl bg-gradient-to-b from-white/25 to-white/[0.05] p-[2px] shadow-[0_0_18px_-4px_rgba(255,255,255,0.22)]">
             <img
               src={discordAvatar || fallbackAvatar}
               alt={username}
-              className="h-full w-full rounded-[10px] object-cover grayscale transition-all duration-500 hover:grayscale-0"
+              className="h-full w-full rounded-[10px] object-cover"
             />
             <span
               className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-panel ${STATUS_DOT[status]}`}
@@ -171,12 +171,12 @@ export function DiscordRpcCard({
               const largeUrl = resolveActivityAssetUrl(primaryRpc, 'large')
               const smallUrl = resolveActivityAssetUrl(primaryRpc, 'small')
               return (
-                <div className="relative h-13 w-13 shrink-0 rounded-xl bg-gradient-to-b from-white/18 to-white/[0.03] p-[2px]">
+                <div className="relative h-13 w-13 shrink-0 rounded-xl bg-gradient-to-b from-white/22 to-white/[0.04] p-[2px] shadow-[0_0_18px_-4px_rgba(255,255,255,0.2)]">
                   {largeUrl ? (
                     <img
                       src={largeUrl}
                       alt={primaryRpc.assets?.large_text || primaryRpc.name}
-                      className="h-full w-full rounded-[10px] object-cover grayscale transition-all duration-500 hover:grayscale-0"
+                      className="h-full w-full rounded-[10px] object-cover"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center rounded-[10px] bg-panel-2 text-muted">
@@ -229,11 +229,11 @@ export function DiscordRpcCard({
         <div className="border-t border-white/10 bg-canvas/45 px-4 py-3.5">
           <div className="flex items-center gap-3.5">
             {spotify.album_art_url && (
-              <div className="h-13 w-13 shrink-0 rounded-xl bg-gradient-to-b from-white/18 to-white/[0.03] p-[2px]">
+              <div className="h-13 w-13 shrink-0 rounded-xl bg-gradient-to-b from-emerald-300/35 to-white/[0.05] p-[2px] shadow-[0_0_20px_-4px_rgba(52,211,153,0.38)]">
                 <img
                   src={spotify.album_art_url}
                   alt={spotify.album}
-                  className="h-full w-full rounded-[10px] object-cover grayscale transition-all duration-500 hover:grayscale-0"
+                  className="h-full w-full rounded-[10px] object-cover"
                 />
               </div>
             )}
