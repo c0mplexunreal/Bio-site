@@ -427,6 +427,12 @@ export default function App() {
         audioReactiveRef={siteAudio.reactiveRef}
       />
 
+      {/* Subtle Radial Obsidian Scrim so central text & hairlines always stand crisp over 3D DNA */}
+      <div
+        aria-hidden="true"
+        className="dna-readability-scrim pointer-events-none fixed inset-0 z-[2]"
+      />
+
       {/* Giant Ghost Timecode Stamp Flashing Briefly on Chapter Transition */}
       <div
         ref={flashStampRef}
@@ -474,7 +480,7 @@ export default function App() {
       {/* PERSISTENT STACKED 4-CHAPTER STAGE */}
       <div
         ref={stageRootRef}
-        className="relative z-10 h-[calc(100dvh-3rem)] w-full overflow-hidden"
+        className="stage-readable relative z-10 h-[calc(100dvh-3rem)] w-full overflow-hidden"
       >
         {/* CHAPTER 0 - 00:00 INTRO */}
         <div
@@ -504,7 +510,7 @@ export default function App() {
                 <div
                   data-ch-divider
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                  className="absolute inset-x-0 bottom-0 h-px bg-white/24"
                 />
               </div>
 
@@ -614,7 +620,7 @@ export default function App() {
                 <div
                   data-ch-divider
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                  className="absolute inset-x-0 bottom-0 h-px bg-white/24"
                 />
               </div>
 
@@ -664,7 +670,7 @@ export default function App() {
                 <div
                   data-ch-divider
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                  className="absolute inset-x-0 bottom-0 h-px bg-white/24"
                 />
               </div>
 
@@ -712,7 +718,7 @@ export default function App() {
                   <div
                     data-ch-divider
                     aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                    className="absolute inset-x-0 bottom-0 h-px bg-white/24"
                   />
                 </div>
 

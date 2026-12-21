@@ -38,7 +38,7 @@ const CHAPTER_PRESETS: CameraPreset[] = [
     roll: -0.15,
     accentHex: 0xeef2ff,
     secondaryHex: 0xa5b4cf,
-    bloomStrength: 1.08,
+    bloomStrength: 0.56,
   },
   // 00:15 CERNIA - Sweeping low-angle close-up, cryo ice-blue accent
   {
@@ -47,7 +47,7 @@ const CHAPTER_PRESETS: CameraPreset[] = [
     roll: 0.12,
     accentHex: 0x67e8f9,
     secondaryHex: 0x0ea5e9,
-    bloomStrength: 1.24,
+    bloomStrength: 0.66,
   },
   // 00:30 OSU! - Energetic diagonal longitudinal fly-along, delicate sakura rose accent
   {
@@ -56,7 +56,7 @@ const CHAPTER_PRESETS: CameraPreset[] = [
     roll: -0.22,
     accentHex: 0xf9a8d4,
     secondaryHex: 0xf472b6,
-    bloomStrength: 1.22,
+    bloomStrength: 0.64,
   },
   // 00:45 ARCHIVE - Calm elevated panoramic overview, pure silver monochrome
   {
@@ -65,7 +65,7 @@ const CHAPTER_PRESETS: CameraPreset[] = [
     roll: 0.05,
     accentHex: 0xf4f4f6,
     secondaryHex: 0xa1a1aa,
-    bloomStrength: 1.0,
+    bloomStrength: 0.52,
   },
 ]
 
@@ -192,22 +192,22 @@ const DNA_FRAGMENT_SHADER = /* glsl */ `
     float d = length(uv);
     if (d > 0.5) discard;
 
-    // Creamy optical bokeh: foreground points sharp & incandescent, far points soft bloom
-    float sharpness = mix(4.8, 12.5, vDepth);
-    float core = exp(-d * d * sharpness * 2.2);
-    float halo = exp(-d * d * 4.6) * 0.62;
+    // Crisp bioluminescent orbs: hot incandescent core + tight halo (zero smoky background washout)
+    float sharpness = mix(6.2, 16.0, vDepth);
+    float core = exp(-d * d * sharpness * 2.6);
+    float halo = exp(-d * d * 8.6) * 0.28;
     float shape = core + halo;
 
     vec3 pureCore = vec3(1.0, 1.0, 1.0);
     vec3 tint = mix(uSecondaryColor, uAccentColor, vDepth);
-    float tintStrength = vKind > 2.5 ? 0.72 : (vKind > 1.5 ? 0.62 : 0.52);
-    vec3 col = mix(pureCore, tint, clamp((1.0 - core * 0.88) * (tintStrength + vEnergy * 0.25), 0.0, 0.92));
+    float tintStrength = vKind > 2.5 ? 0.68 : (vKind > 1.5 ? 0.56 : 0.48);
+    vec3 col = mix(pureCore, tint, clamp((1.0 - core * 0.9) * (tintStrength + vEnergy * 0.22), 0.0, 0.88));
 
-    float kindWeight = vKind < 1.5 ? 0.78 : (vKind < 2.5 ? 0.58 : 0.34);
-    float depthAlpha = mix(0.18, 1.0, pow(vDepth, 1.1));
-    float alpha = shape * kindWeight * depthAlpha * vEdgeFade * vTwinkle * (1.0 + vEnergy * 0.5);
+    float kindWeight = vKind < 1.5 ? 0.68 : (vKind < 2.5 ? 0.44 : 0.24);
+    float depthAlpha = mix(0.14, 0.94, pow(vDepth, 1.2));
+    float alpha = shape * kindWeight * depthAlpha * vEdgeFade * vTwinkle * (1.0 + vEnergy * 0.32);
 
-    gl_FragColor = vec4(col * (1.12 + vEnergy * 0.72), clamp(alpha, 0.0, 0.98));
+    gl_FragColor = vec4(col * (1.02 + vEnergy * 0.42), clamp(alpha, 0.0, 0.94));
   }
 `
 
@@ -489,14 +489,14 @@ export function DnaWebGLScene({
     const initialPreset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
     camera.position.set(...initialPreset.pos)
 
-    // Real GPU UnrealBloom post-processing tuned for crisp obsidian contrast
+    // High-threshold tight UnrealBloom so only bright particle cores glow while obsidian stays pitch dark
     const composer = new EffectComposer(renderer)
     const renderPass = new RenderPass(scene, camera)
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(width, height),
       initialPreset.bloomStrength,
-      0.75,
-      0.22,
+      0.4,
+      0.52,
     )
     const outputPass = new OutputPass()
     composer.addPass(renderPass)
@@ -666,7 +666,7 @@ export function DnaWebGLScene({
       currentAccent.lerp(targetAccent, colorLerp)
       currentSecondary.lerp(targetSecondary, colorLerp)
       bloomPass.strength +=
-        (preset.bloomStrength + surgeRef.current * 0.45 + liveBass * 0.92 - bloomPass.strength) *
+        (preset.bloomStrength + surgeRef.current * 0.24 + liveBass * 0.34 - bloomPass.strength) *
         Math.min(1, dt * 8)
 
       spinPhase +=
