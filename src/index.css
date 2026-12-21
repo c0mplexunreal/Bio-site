@@ -30,6 +30,13 @@ body {
   overflow-x: hidden;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .osu-cursor-active,
+  .osu-cursor-active * {
+    cursor: none !important;
+  }
+}
+
 ::selection {
   background: #f4f4f6;
   color: #070708;

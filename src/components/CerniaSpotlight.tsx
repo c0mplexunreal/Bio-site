@@ -13,13 +13,14 @@ export function CerniaSpotlight() {
   const barRef = useRef<HTMLDivElement | null>(null)
   const lightboxRef = useRef<HTMLDivElement | null>(null)
   const dirRef = useRef(1)
+  const mountedRef = useRef(false)
 
   const goSlide = useCallback(
     (nextIdx: number) => {
       setActiveIdx((prev) => {
         const wrapped = (nextIdx + slides.length) % slides.length
         if (wrapped === prev) return prev
-        dirRef.current = nextIdx > prev ? 1 : -1
+        dirRef.current = wrapped > prev ? 1 : -1
         return wrapped
       })
     },
@@ -36,9 +37,16 @@ export function CerniaSpotlight() {
 
   // Auto-advance progress bar (pauses cleanly on hover or while inspecting in Lightbox)
   useEffect(() => {
-    if (paused || lightboxOpen || slides.length <= 1) return
     const bar = barRef.current
+    if (paused || lightboxOpen || slides.length <= 1) {
+      if (bar) {
+        gsap.killTweensOf(bar)
+        gsap.set(bar, { scaleX: 0 })
+      }
+      return
+    }
     if (bar && canAnimate()) {
+      gsap.killTweensOf(bar)
       const tw = gsap.fromTo(
         bar,
         { scaleX: 0 },
@@ -64,32 +72,39 @@ export function CerniaSpotlight() {
     return () => window.clearTimeout(timer)
   }, [activeIdx, paused, lightboxOpen, slides.length])
 
-  // Directional editorial wipe + subtle scale reveal on slide change
+  // Directional editorial wipe + smooth slide reveal (matched % units on all 4 inset edges)
   useLayoutEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      return
+    }
     const el = slideStageRef.current
     if (!el || !canAnimate()) return
     const sign = dirRef.current
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        el,
-        {
-          opacity: 0.35,
-          scale: 1.035,
-          x: sign * 18,
-          clipPath: sign > 0 ? 'inset(0 0 0 10%)' : 'inset(0 10% 0 0)',
-        },
-        {
-          opacity: 1,
-          scale: 1,
-          x: 0,
-          clipPath: 'inset(0 0 0 0%)',
-          duration: 0.54,
-          ease: 'expo.out',
-          clearProps: 'clipPath,transform',
-        },
-      )
-    }, el)
-    return () => ctx.revert()
+    gsap.killTweensOf(el)
+    const fromClip = sign > 0 ? 'inset(0% 0% 0% 10%)' : 'inset(0% 10% 0% 0%)'
+    const tw = gsap.fromTo(
+      el,
+      {
+        opacity: 0.28,
+        scale: 1.028,
+        x: sign * 20,
+        clipPath: fromClip,
+      },
+      {
+        opacity: 1,
+        scale: 1,
+        x: 0,
+        clipPath: 'inset(0% 0% 0% 0%)',
+        duration: 0.48,
+        ease: 'expo.out',
+        overwrite: 'auto',
+        clearProps: 'clipPath,transform,opacity',
+      },
+    )
+    return () => {
+      tw.kill()
+    }
   }, [activeIdx])
 
   // Lightbox entrance & keyboard/wheel isolation so bio chapter deck stays locked while inspecting
@@ -313,7 +328,7 @@ export function CerniaSpotlight() {
                   alt={`Cernia - ${current.title}`}
                   loading="eager"
                   decoding="async"
-                  className="h-full w-full object-cover object-top grayscale-[80%] contrast-[1.06] transition-all duration-700 ease-out group-hover/album:scale-[1.02] group-hover/album:grayscale-0 group-hover/album:contrast-100"
+                  className="h-full w-full object-cover object-top grayscale-[80%] contrast-[1.06] transition-[filter,transform] duration-700 ease-out group-hover/album:scale-[1.02] group-hover/album:grayscale-0 group-hover/album:contrast-100"
                 />
               </div>
 

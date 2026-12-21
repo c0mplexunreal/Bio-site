@@ -6,6 +6,7 @@ import { bindEditorialGlare, bindMagnetic, canAnimate, gsap } from './motion'
 import { IntroCurtain } from './components/IntroCurtain'
 import { KineticTitle } from './components/KineticTitle'
 import { BeatmapField } from './components/BeatmapField'
+import { OsuCursor } from './components/OsuCursor'
 import { MangaShutterFrame } from './components/MangaShutterFrame'
 import { DiscordRpcCard } from './components/DiscordRpcCard'
 import { TimecodeScrubber } from './components/TimecodeScrubber'
@@ -396,7 +397,10 @@ export default function App() {
       {/* Cinema Timecode Shutter Entrance Curtain */}
       <IntroCurtain onRevealStart={() => setEntranceReady(true)} />
 
-      {/* Interactive Beatmap + Timeline Background Canvas */}
+      {/* Custom osu! White Glow Cursor with Smooth Trail (Desktop Only) */}
+      <OsuCursor />
+
+      {/* Interactive Flow Ribbons + Timeline Background Canvas */}
       <BeatmapField
         audioActive={Boolean(lanyard?.listening_to_spotify)}
         progress={scrubberProgress}
