@@ -2,7 +2,7 @@ import { SITE_CONFIG } from '../config'
 
 const MODES = [
   '4K 60FPS DOWNLOAD',
-  'BROWSER TIMELINE EDITOR',
+  'BROWSER VIDEO EDITOR',
   'DISCORD <8MB COMPRESS',
 ] as const
 
@@ -13,20 +13,19 @@ export function CerniaSpotlight() {
     <div className="border border-white/12 bg-panel">
       {/* Top Spread Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3 font-mono text-[10px] tracking-[0.25em] text-muted uppercase sm:px-7">
-        <span>TC 00:15 // FLAGSHIP PROJECT</span>
+        <span>TC 00:15 // FEATURED</span>
         <span className="inline-flex items-center gap-2 text-ink">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          PRODUCTION - BOT.C0MPLEX.SITE
+          LIVE - BOT.C0MPLEX.SITE
         </span>
       </div>
 
       {/* 12-Column Editorial Spread */}
       <div className="grid lg:grid-cols-12">
-        {/* Left 7 Cols: Narrative, Spec Table & Actions */}
+        {/* Left 7 Cols */}
         <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7 lg:border-r lg:border-white/10">
           <div>
             <div className="group/logo flex items-center gap-4">
-              {/* Refined Layered Studio App Icon Badge */}
               <div className="relative shrink-0">
                 <div
                   aria-hidden="true"
@@ -57,21 +56,21 @@ export function CerniaSpotlight() {
               </div>
             </div>
 
-            <p className="mt-6 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+            <p className="mt-5 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
               {cernia.description}
             </p>
 
-            {/* 2x2 Architectural Spec Grid */}
-            <div className="mt-7 grid grid-cols-2 border-l border-t border-white/10">
+            {/* 2x2 Spec Grid */}
+            <div className="mt-6 grid grid-cols-2 border-l border-t border-white/10">
               {cernia.specs.map((spec) => (
                 <div
                   key={spec.label}
-                  className="border-b border-r border-white/10 bg-canvas/40 px-4 py-3.5"
+                  className="border-b border-r border-white/10 bg-canvas/40 px-4 py-3"
                 >
                   <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
                     {spec.label}
                   </p>
-                  <p className="mt-1.5 font-mono text-xs font-medium text-ink sm:text-sm">
+                  <p className="mt-1 font-mono text-xs font-medium text-ink sm:text-sm">
                     {spec.value}
                   </p>
                 </div>
@@ -79,14 +78,14 @@ export function CerniaSpotlight() {
             </div>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-7 flex flex-wrap items-center gap-3">
             <a
               href={cernia.webUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex h-11 items-center gap-2 bg-ink px-6 font-mono text-xs font-semibold tracking-[0.18em] text-canvas uppercase transition-opacity hover:opacity-85"
             >
-              <span>OPEN CERNIA STUDIO</span>
+              <span>OPEN STUDIO</span>
               <span aria-hidden="true">↗</span>
             </a>
             <a
@@ -95,17 +94,17 @@ export function CerniaSpotlight() {
               rel="noreferrer"
               className="inline-flex h-11 items-center gap-2 border border-white/20 px-5 font-mono text-xs tracking-[0.18em] text-ink uppercase transition-colors hover:border-white/55"
             >
-              <span>SUPPORT SERVER</span>
+              <span>SUPPORT</span>
               <span aria-hidden="true">↗</span>
             </a>
           </div>
         </div>
 
-        {/* Right 5 Cols: Pipeline Spec Plate */}
+        {/* Right 5 Cols */}
         <div className="flex flex-col justify-between border-t border-white/10 bg-canvas/55 p-6 sm:p-8 lg:col-span-5 lg:border-t-0">
           <div>
             <p className="font-mono text-[10px] tracking-[0.26em] text-muted uppercase">
-              01-03 // CORE WORKFLOWS
+              HIGHLIGHTS
             </p>
             <ol className="mt-4 divide-y divide-white/10 border-y border-white/10">
               {MODES.map((mode, index) => (
@@ -122,7 +121,7 @@ export function CerniaSpotlight() {
 
           <div className="mt-8">
             <p className="font-mono text-[10px] tracking-[0.26em] text-muted uppercase">
-              SUPPORTED PIPELINES
+              PLATFORMS
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {cernia.platforms.map((platform) => (

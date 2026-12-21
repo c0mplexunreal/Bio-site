@@ -261,10 +261,10 @@ export default function App() {
               </div>
 
               <p
-                className="hero-stagger mt-7 font-mono text-[10px] tracking-[0.25em] text-muted/65 uppercase"
+                className="hero-stagger mt-6 font-mono text-[10px] tracking-[0.25em] text-muted/65 uppercase"
                 style={{ transitionDelay: '380ms' }}
               >
-                + CLICK ANYWHERE FOR HIT-CIRCLE // HOVER LETTERS OR PORTRAIT
+                + CLICK ANYWHERE
               </p>
             </div>
 
@@ -322,19 +322,19 @@ export default function App() {
             aria-hidden="true"
             className="chapter-divider absolute inset-x-0 top-0 h-px bg-white/12"
           />
-          <div className="chapter-item flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
-                TC 00:30 // RHYTHM TELEMETRY
+            <div className="chapter-item flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
+                  TC 00:30 // OSU!
+                </p>
+                <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
+                  osu!standard
+                </h2>
+              </div>
+              <p className="max-w-md text-sm text-muted">
+                Live player profile &amp; stats.
               </p>
-              <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
-                osu!standard
-              </h2>
             </div>
-            <p className="max-w-md text-sm text-muted">
-              Live player telemetry synced via osu! API v2 alongside daily developer tools.
-            </p>
-          </div>
 
           <div className="chapter-item chapter-delay-1 mt-10">
             <OsuCard profile={osuProfile} />
@@ -361,15 +361,13 @@ export default function App() {
             {/* Projects Table */}
             <div className="chapter-item">
               <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
-                TC 00:45 // INDEX & CHANNELS
+                TC 00:45 // ARCHIVE &amp; LINKS
               </p>
               <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
                 <h2 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                  Projects Index
+                  Projects
                 </h2>
-                <p className="text-sm text-muted">
-                  Other tools and experiments built outside Cernia.
-                </p>
+                <p className="text-sm text-muted">Other builds.</p>
               </div>
 
               <div className="mt-6">
@@ -382,10 +380,10 @@ export default function App() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                    Direct Channels
+                    Links
                   </h2>
                   <p className="mt-1.5 text-sm text-muted">
-                    Fastest reach is Discord - or follow updates across platforms below.
+                    Find me on Discord or socials below.
                   </p>
                 </div>
 

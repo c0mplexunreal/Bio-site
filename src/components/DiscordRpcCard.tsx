@@ -277,8 +277,8 @@ export function DiscordRpcCard({
       {/* Subtle Idle Footer when no Game/Spotify is Active */}
       {!primaryRpc && !spotify && (
         <div className="flex items-center justify-between border-t border-white/10 bg-canvas/35 px-4 py-2.5 font-mono text-[10px] tracking-[0.2em] text-muted/80 uppercase">
-          <span>{connected ? 'LIVE VIA LANYARD' : 'DISCORD RPC STANDBY'}</span>
-          <span>UID #{SITE_CONFIG.discord.userId}</span>
+          <span>{connected ? 'DISCORD LIVE' : 'DISCORD'}</span>
+          <span>@{username}</span>
         </div>
       )}
     </div>

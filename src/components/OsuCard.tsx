@@ -1,7 +1,6 @@
 import { SITE_CONFIG } from '../config'
 import type { OsuLiveProfile } from '../hooks/useOsuStats'
 import { OsuMark } from './SocialIcons'
-import { ToolIcon } from './ToolIcons'
 
 interface OsuCardProps {
   profile: OsuLiveProfile
@@ -34,12 +33,6 @@ function formatPlayTime(seconds: number | null): string {
 }
 
 export function OsuCard({ profile }: OsuCardProps) {
-  const hasStats =
-    profile.globalRank !== null ||
-    profile.pp !== null ||
-    profile.accuracy !== null ||
-    profile.playCount !== null
-
   const grades = [
     { label: 'SSH', value: profile.gradeSSH },
     { label: 'SS', value: profile.gradeSS },
@@ -57,7 +50,7 @@ export function OsuCard({ profile }: OsuCardProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3 font-mono text-[10px] tracking-[0.24em] text-muted uppercase sm:px-7">
         <span className="inline-flex items-center gap-2 text-ink">
           <OsuMark className="h-3.5 w-3.5" />
-          {SITE_CONFIG.osu.modeLabel} // PLAYER TELEMETRY
+          {SITE_CONFIG.osu.modeLabel}
         </span>
         <span className="inline-flex items-center gap-2 border border-white/15 px-2.5 py-0.5 text-[9px] tracking-[0.2em]">
           <span
@@ -65,11 +58,11 @@ export function OsuCard({ profile }: OsuCardProps) {
               profile.live ? 'bg-emerald-400' : 'bg-white/35'
             }`}
           />
-          {profile.live ? 'LIVE API V2' : 'PROFILE LINK'}
+          {profile.live ? 'LIVE' : 'PROFILE'}
         </span>
       </div>
 
-      {/* Player Identity Header (with subtle optional osu! cover wash) */}
+      {/* Player Identity Header */}
       <div className="relative overflow-hidden border-b border-white/10 px-5 py-6 sm:px-7">
         {profile.coverUrl && (
           <>
@@ -88,7 +81,6 @@ export function OsuCard({ profile }: OsuCardProps) {
 
         <div className="relative flex flex-wrap items-center justify-between gap-5">
           <div className="group/avatar flex items-center gap-5">
-            {/* Refined Framed Player Avatar */}
             <div className="relative shrink-0">
               <div
                 aria-hidden="true"
@@ -125,9 +117,9 @@ export function OsuCard({ profile }: OsuCardProps) {
                 </span>
               </div>
               <p className="mt-1.5 font-mono text-xs text-muted">
-                UID #{profile.userId} // {SITE_CONFIG.osu.modeLabel}
+                #{profile.userId} // {SITE_CONFIG.osu.modeLabel}
                 {profile.joinDate
-                  ? ` // JOINED ${new Date(profile.joinDate).getFullYear()}`
+                  ? ` // SINCE ${new Date(profile.joinDate).getFullYear()}`
                   : ''}
               </p>
             </div>
@@ -139,13 +131,13 @@ export function OsuCard({ profile }: OsuCardProps) {
             rel="noreferrer"
             className="inline-flex h-11 items-center gap-2 border border-white/20 bg-canvas/60 px-5 font-mono text-xs tracking-[0.18em] text-ink uppercase transition-colors hover:border-white/55 hover:bg-ink hover:text-canvas"
           >
-            <span>OPEN OSU! PROFILE</span>
+            <span>OPEN PROFILE</span>
             <span aria-hidden="true">↗</span>
           </a>
         </div>
       </div>
 
-      {/* Primary KPI Row (4 Cells) */}
+      {/* Primary KPI Row */}
       <div className="grid grid-cols-2 border-b border-white/10 md:grid-cols-4">
         <div className="border-b border-r border-white/10 bg-canvas/45 px-5 py-5 md:border-b-0 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
@@ -165,7 +157,7 @@ export function OsuCard({ profile }: OsuCardProps) {
         </div>
         <div className="border-r border-white/10 bg-canvas/45 px-5 py-5 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
-            PERFORMANCE
+            PP
           </p>
           <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
             {profile.pp !== null ? `${formatNum(profile.pp)} pp` : '--'}
@@ -173,7 +165,7 @@ export function OsuCard({ profile }: OsuCardProps) {
         </div>
         <div className="bg-canvas/45 px-5 py-5 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
-            HIT ACCURACY
+            ACCURACY
           </p>
           <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
             {formatAcc(profile.accuracy)}
@@ -181,7 +173,7 @@ export function OsuCard({ profile }: OsuCardProps) {
         </div>
       </div>
 
-      {/* Secondary Detailed Telemetry Row (4 Cells) */}
+      {/* Detailed Stats Row */}
       <div className="grid grid-cols-2 border-b border-white/10 md:grid-cols-4">
         <div className="border-b border-r border-white/10 px-5 py-4 md:border-b-0 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">
@@ -217,12 +209,11 @@ export function OsuCard({ profile }: OsuCardProps) {
         </div>
       </div>
 
-      {/* Grade Distribution & Level Progression */}
-      <div className="grid gap-6 border-b border-white/10 px-5 py-5 lg:grid-cols-12 sm:px-7">
-        {/* Grades */}
+      {/* Grades & Level Bar */}
+      <div className="grid gap-6 px-5 py-5 lg:grid-cols-12 sm:px-7">
         <div className="lg:col-span-7">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
-            GRADE COUNTS
+            GRADES
           </p>
           <div className="mt-3 grid grid-cols-5 border-l border-t border-white/10">
             {grades.map((g) => (
@@ -239,11 +230,10 @@ export function OsuCard({ profile }: OsuCardProps) {
           </div>
         </div>
 
-        {/* Level & Ranked Score */}
         <div className="flex flex-col justify-between lg:col-span-5">
           <div>
             <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
-              <span>LEVEL PROGRESS</span>
+              <span>LEVEL</span>
               <span className="text-ink">
                 {profile.level !== null ? `LV.${profile.level}` : 'LV.--'}
                 {profile.levelProgress !== null ? ` (${profile.levelProgress}%)` : ''}
@@ -259,40 +249,11 @@ export function OsuCard({ profile }: OsuCardProps) {
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-muted">
             <span>
-              RANKED SCORE:{' '}
-              <strong className="text-ink">{formatCompact(profile.rankedScore)}</strong>
+              SCORE: <strong className="text-ink">{formatCompact(profile.rankedScore)}</strong>
             </span>
             <span>
-              REPLAYS:{' '}
-              <strong className="text-ink">{formatNum(profile.replaysWatched)}</strong>
+              REPLAYS: <strong className="text-ink">{formatNum(profile.replaysWatched)}</strong>
             </span>
-          </div>
-        </div>
-      </div>
-
-      {!hasStats && (
-        <div className="border-b border-white/10 bg-canvas/35 px-5 py-3 font-mono text-[11px] text-muted/85 sm:px-7">
-          Add OSU_CLIENT_ID and OSU_CLIENT_SECRET in Cloudflare Pages to stream live rank, PP,
-          accuracy, grades and play time automatically.
-        </div>
-      )}
-
-      {/* Daily Developer Toolkit with Crisp Brand Logos */}
-      <div className="bg-canvas/55 px-5 py-5 sm:px-7">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="font-mono text-[10px] tracking-[0.26em] text-muted uppercase">
-            DAILY TOOLKIT
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {SITE_CONFIG.toolkit.map((tool) => (
-              <span
-                key={tool.id}
-                className="inline-flex items-center gap-2 border border-white/12 bg-panel px-3 py-1.5 font-mono text-xs text-ink/90 transition-colors hover:border-white/35 hover:text-ink"
-              >
-                <ToolIcon id={tool.id} className="h-3.5 w-3.5 text-muted" />
-                <span>{tool.label}</span>
-              </span>
-            ))}
           </div>
         </div>
       </div>

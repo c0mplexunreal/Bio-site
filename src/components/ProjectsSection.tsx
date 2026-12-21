@@ -20,10 +20,10 @@ export function ProjectsSection() {
         <div className="grid grid-cols-1 items-center gap-2 px-5 py-5 sm:grid-cols-12 sm:gap-4 sm:px-6">
           <span className="font-mono text-xs text-muted sm:col-span-2">2026</span>
           <span className="font-display text-base font-medium text-ink sm:col-span-3">
-            Archive open
+            More coming soon
           </span>
           <span className="text-sm text-muted sm:col-span-5">
-            New builds are in progress and will be indexed here once shipped.
+            Next projects will be listed here.
           </span>
           <div className="sm:col-span-2 sm:text-right">
             <span className="inline-block border border-white/15 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.2em] text-muted uppercase">
