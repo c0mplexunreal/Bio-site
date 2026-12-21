@@ -58,13 +58,13 @@ body {
   text-shadow: none;
 }
 
-/* Subtle radial obsidian scrim keeping central content razor-sharp while DNA shines outward */
+/* Subtle radial obsidian scrim keeping central content sharp while vivid DNA glow shines through */
 .dna-readability-scrim {
   background: radial-gradient(
     ellipse 74% 68% at 50% 48%,
-    rgba(7, 7, 8, 0.56) 0%,
-    rgba(7, 7, 8, 0.24) 64%,
-    rgba(7, 7, 8, 0.46) 100%
+    rgba(7, 7, 8, 0.28) 0%,
+    rgba(7, 7, 8, 0.12) 64%,
+    rgba(7, 7, 8, 0.24) 100%
   );
 }
 
