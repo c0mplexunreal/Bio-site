@@ -451,7 +451,39 @@ export function DnaWebGLScene({
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const isMobile = window.innerWidth < 768
 
-    let renderer: THREE.WebGLRenderer
+    let renderer: THREE.WebGLRenderer | null = null
+    let composer: EffectComposer | null = null
+    let dnaGeometry: THREE.BufferGeometry | null = null
+    let dnaMaterial: THREE.ShaderMaterial | null = null
+    let filamentGeoA: THREE.BufferGeometry | null = null
+    let filamentGeoB: THREE.BufferGeometry | null = null
+    let filamentMaterial: THREE.ShaderMaterial | null = null
+    let rungGeo: THREE.BufferGeometry | null = null
+    let rungMaterial: THREE.ShaderMaterial | null = null
+    let dom: HTMLCanvasElement | null = null
+    let raf = 0
+    let contextLost = false
+
+    const cleanupFns: Array<() => void> = []
+
+    const safeDispose = () => {
+      snapStaticRef.current = null
+      window.cancelAnimationFrame(raf)
+      cleanupFns.forEach((fn) => fn())
+      dnaGeometry?.dispose()
+      dnaMaterial?.dispose()
+      filamentGeoA?.dispose()
+      filamentGeoB?.dispose()
+      filamentMaterial?.dispose()
+      rungGeo?.dispose()
+      rungMaterial?.dispose()
+      composer?.dispose()
+      renderer?.dispose()
+      if (dom && dom.parentNode === container) {
+        container.removeChild(dom)
+      }
+    }
+
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -462,275 +494,299 @@ export function DnaWebGLScene({
       return
     }
 
-    const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 1.75)
+    try {
+      const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 1.75)
 
-    let width = window.innerWidth
-    let height = window.innerHeight
-    let dpr = getPixelRatio()
+      let width = window.innerWidth
+      let height = window.innerHeight
+      let dpr = getPixelRatio()
 
-    renderer.setPixelRatio(dpr)
-    renderer.setSize(width, height)
-    // Pure obsidian #070708 void with NoToneMapping so background never lifts to gray
-    renderer.toneMapping = THREE.NoToneMapping
-    const bgCol = new THREE.Color('#070708')
-    renderer.setClearColor(bgCol, 1)
-
-    const dom = renderer.domElement
-    dom.style.width = '100%'
-    dom.style.height = '100%'
-    dom.style.display = 'block'
-    container.appendChild(dom)
-
-    const scene = new THREE.Scene()
-    scene.background = bgCol
-    scene.fog = new THREE.FogExp2(bgCol, 0.032)
-
-    const camera = new THREE.PerspectiveCamera(44, width / Math.max(1, height), 0.1, 60)
-    const initialPreset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
-    camera.position.set(...initialPreset.pos)
-
-    // High-threshold tight UnrealBloom so only bright particle cores glow while obsidian stays pitch dark
-    const composer = new EffectComposer(renderer)
-    const renderPass = new RenderPass(scene, camera)
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(width, height),
-      initialPreset.bloomStrength,
-      0.4,
-      0.52,
-    )
-    const outputPass = new OutputPass()
-    composer.addPass(renderPass)
-    composer.addPass(bloomPass)
-    composer.addPass(outputPass)
-
-    const currentAccent = new THREE.Color(initialPreset.accentHex)
-    const currentSecondary = new THREE.Color(initialPreset.secondaryHex)
-    const targetAccent = new THREE.Color(initialPreset.accentHex)
-    const targetSecondary = new THREE.Color(initialPreset.secondaryHex)
-
-    const sharedUniforms = {
-      uTime: { value: 0 },
-      uSpin: { value: 0 },
-      uSurge: { value: 0 },
-      uAudio: { value: 0 },
-      uBass: { value: 0 },
-      uPixelRatio: { value: dpr },
-      uPointer: { value: new THREE.Vector2(0, 0) },
-      uPulseOrigin: { value: 0.5 },
-      uPulseAge: { value: 2.0 },
-      uAccentColor: { value: currentAccent },
-      uSecondaryColor: { value: currentSecondary },
-    }
-
-    // 1. ~3,400 Bioluminescent DNA + Base-Pair + Bokeh Spore Particles
-    const dnaGeometry = buildDnaGeometry(isMobile)
-    const dnaMaterial = new THREE.ShaderMaterial({
-      vertexShader: DNA_VERTEX_SHADER,
-      fragmentShader: DNA_FRAGMENT_SHADER,
-      uniforms: sharedUniforms,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-    const dnaPoints = new THREE.Points(dnaGeometry, dnaMaterial)
-    dnaPoints.frustumCulled = false
-    scene.add(dnaPoints)
-
-    // 2. Luminous Helical Backbone Filaments (Strand A & Strand B)
-    const filamentMaterial = new THREE.ShaderMaterial({
-      vertexShader: FILAMENT_VERTEX_SHADER,
-      fragmentShader: FILAMENT_FRAGMENT_SHADER,
-      uniforms: {
-        ...sharedUniforms,
-        uOpacityScale: { value: 0.9 },
-      },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-    const filamentGeoA = buildFilamentGeometry(-1.0)
-    const filamentGeoB = buildFilamentGeometry(1.0)
-    const filamentA = new THREE.Line(filamentGeoA, filamentMaterial)
-    const filamentB = new THREE.Line(filamentGeoB, filamentMaterial)
-    filamentA.frustumCulled = false
-    filamentB.frustumCulled = false
-    scene.add(filamentA, filamentB)
-
-    // 3. Molecular Hydrogen-Bond Base-Pair Rung Lines
-    const rungMaterial = new THREE.ShaderMaterial({
-      vertexShader: FILAMENT_VERTEX_SHADER,
-      fragmentShader: FILAMENT_FRAGMENT_SHADER,
-      uniforms: {
-        ...sharedUniforms,
-        uOpacityScale: { value: 0.52 },
-      },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-    const rungGeo = buildRungSegmentsGeometry(isMobile ? 34 : 46)
-    const rungLines = new THREE.LineSegments(rungGeo, rungMaterial)
-    rungLines.frustumCulled = false
-    scene.add(rungLines)
-
-    const camPos = new THREE.Vector3(...initialPreset.pos)
-    const camLook = new THREE.Vector3(...initialPreset.lookAt)
-    const targetCamPos = new THREE.Vector3(...initialPreset.pos)
-    const targetCamLook = new THREE.Vector3(...initialPreset.lookAt)
-    let currentRoll = initialPreset.roll
-
-    const pointerTarget = new THREE.Vector2(0, 0)
-    const pointerSmooth = new THREE.Vector2(0, 0)
-    let pulseStartMs = -9999
-    let spinPhase = 0
-    let smoothAudio = 0
-
-    // Instant chapter sync for reduced-motion mode
-    snapStaticRef.current = () => {
-      if (!reducedMotion) return
-      const preset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
-      currentAccent.setHex(preset.accentHex)
-      currentSecondary.setHex(preset.secondaryHex)
-      bloomPass.strength = preset.bloomStrength
-      camPos.set(...preset.pos)
-      camLook.set(...preset.lookAt)
-      currentRoll = preset.roll
-      camera.position.copy(camPos)
-      camera.lookAt(camLook)
-      camera.rotation.z += currentRoll
-      sharedUniforms.uSpin.value = progressRef.current * Math.PI * 1.15
-      composer.render()
-    }
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return
-      pointerTarget.x = (e.clientX / Math.max(1, width) - 0.5) * 2
-      pointerTarget.y = (e.clientY / Math.max(1, height) - 0.5) * 2
-    }
-
-    const onPointerLeave = () => {
-      pointerTarget.set(0, 0)
-    }
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (reducedMotion) return
-      sharedUniforms.uPulseOrigin.value = Math.max(0, Math.min(1, e.clientX / Math.max(1, width)))
-      pulseStartMs = performance.now()
-    }
-
-    const onResize = () => {
-      width = window.innerWidth
-      height = window.innerHeight
-      dpr = getPixelRatio()
-      camera.aspect = width / Math.max(1, height)
-      camera.updateProjectionMatrix()
       renderer.setPixelRatio(dpr)
       renderer.setSize(width, height)
-      composer.setSize(width, height)
-      bloomPass.resolution.set(width, height)
-      sharedUniforms.uPixelRatio.value = dpr
-      if (reducedMotion) {
-        composer.render()
+      // Pure obsidian #070708 void with NoToneMapping so background never lifts to gray
+      renderer.toneMapping = THREE.NoToneMapping
+      const bgCol = new THREE.Color('#070708')
+      renderer.setClearColor(bgCol, 1)
+
+      dom = renderer.domElement
+      dom.style.width = '100%'
+      dom.style.height = '100%'
+      dom.style.display = 'block'
+      container.appendChild(dom)
+
+      const onContextLost = (e: Event) => {
+        e.preventDefault()
+        contextLost = true
+        window.cancelAnimationFrame(raf)
       }
-    }
+      const onContextRestored = () => {
+        contextLost = false
+        lastNow = performance.now()
+        if (!reducedMotion) {
+          raf = window.requestAnimationFrame(renderFrame)
+        }
+      }
+      dom.addEventListener('webglcontextlost', onContextLost, false)
+      dom.addEventListener('webglcontextrestored', onContextRestored, false)
+      cleanupFns.push(() => {
+        dom?.removeEventListener('webglcontextlost', onContextLost)
+        dom?.removeEventListener('webglcontextrestored', onContextRestored)
+      })
 
-    window.addEventListener('resize', onResize, { passive: true })
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('pointerleave', onPointerLeave, { passive: true })
-    window.addEventListener('pointerdown', onPointerDown, { passive: true })
+      const scene = new THREE.Scene()
+      scene.background = bgCol
+      scene.fog = new THREE.FogExp2(bgCol, 0.032)
 
-    let raf = 0
-    let lastNow = performance.now()
+      const camera = new THREE.PerspectiveCamera(44, width / Math.max(1, height), 0.1, 60)
+      const initialPreset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
+      camera.position.set(...initialPreset.pos)
 
-    const renderFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000))
-      lastNow = now
-
-      const preset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
-
-      const live = audioReactiveRef?.current
-      const liveBass = live ? live.bass : 0
-      const liveLevel = live ? live.level : 0
-      const audioTarget = Math.max(audioRef.current ? 0.55 : 0, liveLevel)
-
-      surgeRef.current *= Math.pow(0.09, dt)
-      if (surgeRef.current < 0.003) surgeRef.current = 0
-      smoothAudio += (audioTarget - smoothAudio) * Math.min(1, dt * 7)
-
-      pointerSmooth.lerp(pointerTarget, Math.min(1, dt * 4.5))
-      sharedUniforms.uPointer.value.copy(pointerSmooth)
-
-      targetAccent.setHex(preset.accentHex)
-      targetSecondary.setHex(preset.secondaryHex)
-      const colorLerp = Math.min(1, dt * 2.8)
-      currentAccent.lerp(targetAccent, colorLerp)
-      currentSecondary.lerp(targetSecondary, colorLerp)
-      bloomPass.strength +=
-        (preset.bloomStrength + surgeRef.current * 0.24 + liveBass * 0.34 - bloomPass.strength) *
-        Math.min(1, dt * 8)
-
-      spinPhase +=
-        dt *
-        (0.42 + smoothAudio * 0.45 + liveBass * 1.45 + surgeRef.current * 3.8 * spinDirRef.current)
-      sharedUniforms.uTime.value += dt
-      sharedUniforms.uSpin.value = spinPhase + progressRef.current * Math.PI * 1.15
-      sharedUniforms.uSurge.value = surgeRef.current
-      sharedUniforms.uAudio.value = smoothAudio
-      sharedUniforms.uBass.value = liveBass
-
-      const pulseAge = (now - pulseStartMs) / 1350
-      sharedUniforms.uPulseAge.value = pulseAge >= 0 && pulseAge <= 1.05 ? pulseAge : 2.0
-
-      targetCamPos.set(
-        preset.pos[0] + pointerSmooth.x * 1.15,
-        preset.pos[1] - pointerSmooth.y * 0.72,
-        preset.pos[2] - surgeRef.current * 0.65 - liveBass * 0.55,
+      // High-threshold tight UnrealBloom so only bright particle cores glow while obsidian stays pitch dark
+      composer = new EffectComposer(renderer)
+      const renderPass = new RenderPass(scene, camera)
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        initialPreset.bloomStrength,
+        0.4,
+        0.52,
       )
-      targetCamLook.set(
-        preset.lookAt[0] + pointerSmooth.x * 0.35,
-        preset.lookAt[1] - pointerSmooth.y * 0.25,
-        preset.lookAt[2],
-      )
+      const outputPass = new OutputPass()
+      composer.addPass(renderPass)
+      composer.addPass(bloomPass)
+      composer.addPass(outputPass)
 
-      const camLerp = Math.min(1, dt * 2.9)
-      camPos.lerp(targetCamPos, camLerp)
-      camLook.lerp(targetCamLook, camLerp)
-      currentRoll += (preset.roll + pointerSmooth.x * 0.045 - currentRoll) * camLerp
+      const currentAccent = new THREE.Color(initialPreset.accentHex)
+      const currentSecondary = new THREE.Color(initialPreset.secondaryHex)
+      const targetAccent = new THREE.Color(initialPreset.accentHex)
+      const targetSecondary = new THREE.Color(initialPreset.secondaryHex)
 
-      camera.position.copy(camPos)
-      camera.lookAt(camLook)
-      camera.rotation.z += currentRoll
-
-      composer.render()
-
-      if (!reducedMotion) {
-        raf = window.requestAnimationFrame(renderFrame)
+      const sharedUniforms = {
+        uTime: { value: 0 },
+        uSpin: { value: 0 },
+        uSurge: { value: 0 },
+        uAudio: { value: 0 },
+        uBass: { value: 0 },
+        uPixelRatio: { value: dpr },
+        uPointer: { value: new THREE.Vector2(0, 0) },
+        uPulseOrigin: { value: 0.5 },
+        uPulseAge: { value: 2.0 },
+        uAccentColor: { value: currentAccent },
+        uSecondaryColor: { value: currentSecondary },
       }
+
+      // 1. ~3,400 Bioluminescent DNA + Base-Pair + Bokeh Spore Particles
+      dnaGeometry = buildDnaGeometry(isMobile)
+      dnaMaterial = new THREE.ShaderMaterial({
+        vertexShader: DNA_VERTEX_SHADER,
+        fragmentShader: DNA_FRAGMENT_SHADER,
+        uniforms: sharedUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+      const dnaPoints = new THREE.Points(dnaGeometry, dnaMaterial)
+      dnaPoints.frustumCulled = false
+      scene.add(dnaPoints)
+
+      // 2. Luminous Helical Backbone Filaments (Strand A & Strand B)
+      filamentMaterial = new THREE.ShaderMaterial({
+        vertexShader: FILAMENT_VERTEX_SHADER,
+        fragmentShader: FILAMENT_FRAGMENT_SHADER,
+        uniforms: {
+          ...sharedUniforms,
+          uOpacityScale: { value: 0.9 },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+      filamentGeoA = buildFilamentGeometry(-1.0)
+      filamentGeoB = buildFilamentGeometry(1.0)
+      const filamentA = new THREE.Line(filamentGeoA, filamentMaterial)
+      const filamentB = new THREE.Line(filamentGeoB, filamentMaterial)
+      filamentA.frustumCulled = false
+      filamentB.frustumCulled = false
+      scene.add(filamentA, filamentB)
+
+      // 3. Molecular Hydrogen-Bond Base-Pair Rung Lines
+      rungMaterial = new THREE.ShaderMaterial({
+        vertexShader: FILAMENT_VERTEX_SHADER,
+        fragmentShader: FILAMENT_FRAGMENT_SHADER,
+        uniforms: {
+          ...sharedUniforms,
+          uOpacityScale: { value: 0.52 },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+      rungGeo = buildRungSegmentsGeometry(isMobile ? 34 : 46)
+      const rungLines = new THREE.LineSegments(rungGeo, rungMaterial)
+      rungLines.frustumCulled = false
+      scene.add(rungLines)
+
+      const camPos = new THREE.Vector3(...initialPreset.pos)
+      const camLook = new THREE.Vector3(...initialPreset.lookAt)
+      const targetCamPos = new THREE.Vector3(...initialPreset.pos)
+      const targetCamLook = new THREE.Vector3(...initialPreset.lookAt)
+      let currentRoll = initialPreset.roll
+
+      const pointerTarget = new THREE.Vector2(0, 0)
+      const pointerSmooth = new THREE.Vector2(0, 0)
+      let pulseStartMs = -9999
+      let spinPhase = 0
+      let smoothAudio = 0
+
+      // Instant chapter sync for reduced-motion mode
+      snapStaticRef.current = () => {
+        if (!reducedMotion || contextLost || !composer) return
+        const preset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
+        currentAccent.setHex(preset.accentHex)
+        currentSecondary.setHex(preset.secondaryHex)
+        bloomPass.strength = preset.bloomStrength
+        camPos.set(...preset.pos)
+        camLook.set(...preset.lookAt)
+        currentRoll = preset.roll
+        camera.position.copy(camPos)
+        camera.lookAt(camLook)
+        camera.rotation.z += currentRoll
+        sharedUniforms.uSpin.value = progressRef.current * Math.PI * 1.15
+        try {
+          composer.render()
+        } catch {
+          // Ignore transient WebGL frame errors
+        }
+      }
+
+      const onPointerMove = (e: PointerEvent) => {
+        if (e.pointerType !== 'mouse') return
+        pointerTarget.x = (e.clientX / Math.max(1, width) - 0.5) * 2
+        pointerTarget.y = (e.clientY / Math.max(1, height) - 0.5) * 2
+      }
+
+      const onPointerLeave = () => {
+        pointerTarget.set(0, 0)
+      }
+
+      const onPointerDown = (e: PointerEvent) => {
+        if (reducedMotion) return
+        sharedUniforms.uPulseOrigin.value = Math.max(0, Math.min(1, e.clientX / Math.max(1, width)))
+        pulseStartMs = performance.now()
+      }
+
+      const onResize = () => {
+        if (!renderer || !composer || contextLost) return
+        width = window.innerWidth
+        height = window.innerHeight
+        dpr = getPixelRatio()
+        camera.aspect = width / Math.max(1, height)
+        camera.updateProjectionMatrix()
+        renderer.setPixelRatio(dpr)
+        renderer.setSize(width, height)
+        composer.setSize(width, height)
+        bloomPass.resolution.set(width, height)
+        sharedUniforms.uPixelRatio.value = dpr
+        if (reducedMotion) {
+          try {
+            composer.render()
+          } catch {
+            // Ignore transient WebGL frame errors
+          }
+        }
+      }
+
+      window.addEventListener('resize', onResize, { passive: true })
+      window.addEventListener('pointermove', onPointerMove, { passive: true })
+      window.addEventListener('pointerleave', onPointerLeave, { passive: true })
+      window.addEventListener('pointerdown', onPointerDown, { passive: true })
+      cleanupFns.push(() => {
+        window.removeEventListener('resize', onResize)
+        window.removeEventListener('pointermove', onPointerMove)
+        window.removeEventListener('pointerleave', onPointerLeave)
+        window.removeEventListener('pointerdown', onPointerDown)
+      })
+
+      let lastNow = performance.now()
+
+      const renderFrame = (now: number) => {
+        if (contextLost || !composer) return
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000))
+        lastNow = now
+
+        const preset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
+
+        const live = audioReactiveRef?.current
+        const liveBass = live ? live.bass : 0
+        const liveLevel = live ? live.level : 0
+        const audioTarget = Math.max(audioRef.current ? 0.55 : 0, liveLevel)
+
+        surgeRef.current *= Math.pow(0.09, dt)
+        if (surgeRef.current < 0.003) surgeRef.current = 0
+        smoothAudio += (audioTarget - smoothAudio) * Math.min(1, dt * 7)
+
+        pointerSmooth.lerp(pointerTarget, Math.min(1, dt * 4.5))
+        sharedUniforms.uPointer.value.copy(pointerSmooth)
+
+        targetAccent.setHex(preset.accentHex)
+        targetSecondary.setHex(preset.secondaryHex)
+        const colorLerp = Math.min(1, dt * 2.8)
+        currentAccent.lerp(targetAccent, colorLerp)
+        currentSecondary.lerp(targetSecondary, colorLerp)
+        bloomPass.strength +=
+          (preset.bloomStrength + surgeRef.current * 0.24 + liveBass * 0.34 - bloomPass.strength) *
+          Math.min(1, dt * 8)
+
+        spinPhase +=
+          dt *
+          (0.42 + smoothAudio * 0.45 + liveBass * 1.45 + surgeRef.current * 3.8 * spinDirRef.current)
+        sharedUniforms.uTime.value += dt
+        sharedUniforms.uSpin.value = spinPhase + progressRef.current * Math.PI * 1.15
+        sharedUniforms.uSurge.value = surgeRef.current
+        sharedUniforms.uAudio.value = smoothAudio
+        sharedUniforms.uBass.value = liveBass
+
+        const pulseAge = (now - pulseStartMs) / 1350
+        sharedUniforms.uPulseAge.value = pulseAge >= 0 && pulseAge <= 1.05 ? pulseAge : 2.0
+
+        targetCamPos.set(
+          preset.pos[0] + pointerSmooth.x * 1.15,
+          preset.pos[1] - pointerSmooth.y * 0.72,
+          preset.pos[2] - surgeRef.current * 0.65 - liveBass * 0.55,
+        )
+        targetCamLook.set(
+          preset.lookAt[0] + pointerSmooth.x * 0.35,
+          preset.lookAt[1] - pointerSmooth.y * 0.25,
+          preset.lookAt[2],
+        )
+
+        const camLerp = Math.min(1, dt * 2.9)
+        camPos.lerp(targetCamPos, camLerp)
+        camLook.lerp(targetCamLook, camLerp)
+        currentRoll += (preset.roll + pointerSmooth.x * 0.045 - currentRoll) * camLerp
+
+        camera.position.copy(camPos)
+        camera.lookAt(camLook)
+        camera.rotation.z += currentRoll
+
+        try {
+          composer.render()
+        } catch {
+          contextLost = true
+          return
+        }
+
+        if (!reducedMotion) {
+          raf = window.requestAnimationFrame(renderFrame)
+        }
+      }
+
+      renderFrame(performance.now())
+    } catch {
+      safeDispose()
+      return
     }
 
-    renderFrame(performance.now())
-
-    return () => {
-      snapStaticRef.current = null
-      window.cancelAnimationFrame(raf)
-      window.removeEventListener('resize', onResize)
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerleave', onPointerLeave)
-      window.removeEventListener('pointerdown', onPointerDown)
-
-      dnaGeometry.dispose()
-      dnaMaterial.dispose()
-      filamentGeoA.dispose()
-      filamentGeoB.dispose()
-      filamentMaterial.dispose()
-      rungGeo.dispose()
-      rungMaterial.dispose()
-      composer.dispose()
-      renderer.dispose()
-      if (dom.parentNode === container) {
-        container.removeChild(dom)
-      }
-    }
+    return safeDispose
   }, [])
 
   return (

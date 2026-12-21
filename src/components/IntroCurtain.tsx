@@ -77,7 +77,16 @@ export function IntroCurtain({ onRevealStart }: IntroCurtainProps) {
         )
     }, root)
 
-    return () => ctx.revert()
+    // Hard failsafe so a throttled background tab or interrupted rAF can never trap the black curtain
+    const failsafe = window.setTimeout(() => {
+      onRevealRef.current?.()
+      setVisible(false)
+    }, 1750)
+
+    return () => {
+      window.clearTimeout(failsafe)
+      ctx.revert()
+    }
   }, [visible])
 
   if (!visible) return null

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { SITE_CONFIG } from './config'
 import { useLanyard, type DiscordStatus } from './hooks/useLanyard'
 import { useOsuStats } from './hooks/useOsuStats'
@@ -17,6 +17,21 @@ import { CerniaSpotlight } from './components/CerniaSpotlight'
 import { OsuCard } from './components/OsuCard'
 import { ProjectsSection } from './components/ProjectsSection'
 import { SocialIcon } from './components/SocialIcons'
+
+class SceneErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
 
 const CHAPTERS = [
   { id: 'intro', tc: '00:00', num: '00', label: 'INTRO' },
@@ -407,15 +422,17 @@ export default function App() {
       {/* Floating Soundtrack Invite & Top-Right Mini Audio Dock */}
       <MusicDock audio={siteAudio} ready={entranceReady} chapterIdx={chapterIdx} />
 
-      {/* WebGL Bioluminescent 3D Particle DNA + UnrealBloom Scene */}
-      <DnaWebGLScene
-        chapterIdx={chapterIdx}
-        progress={scrubberProgress}
-        pulseSeq={pulseSeq}
-        pulseDir={transitionDir}
-        audioActive={Boolean(lanyard?.listening_to_spotify) || siteAudio.playing}
-        audioReactiveRef={siteAudio.reactiveRef}
-      />
+      {/* WebGL Bioluminescent 3D Particle DNA + UnrealBloom Scene (isolated so GPU errors never blank the page) */}
+      <SceneErrorBoundary>
+        <DnaWebGLScene
+          chapterIdx={chapterIdx}
+          progress={scrubberProgress}
+          pulseSeq={pulseSeq}
+          pulseDir={transitionDir}
+          audioActive={Boolean(lanyard?.listening_to_spotify) || siteAudio.playing}
+          audioReactiveRef={siteAudio.reactiveRef}
+        />
+      </SceneErrorBoundary>
 
       {/* Architectural Cinema Timeline Rails & Waveform Overlay */}
       <BeatmapField
