@@ -10,7 +10,7 @@ export function CerniaSpotlight() {
   const { cernia } = SITE_CONFIG
 
   return (
-    <div className="border border-white/12 bg-panel">
+    <div className="editorial-glare border border-white/12 bg-panel">
       {/* Top Spread Header Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3 font-mono text-[10px] tracking-[0.25em] text-muted uppercase sm:px-7">
         <span>TC 00:15 // FEATURED</span>
@@ -80,6 +80,7 @@ export function CerniaSpotlight() {
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <a
+              data-bio-magnetic
               href={cernia.webUrl}
               target="_blank"
               rel="noreferrer"
@@ -89,6 +90,7 @@ export function CerniaSpotlight() {
               <span aria-hidden="true">↗</span>
             </a>
             <a
+              data-bio-magnetic
               href={cernia.supportServerUrl}
               target="_blank"
               rel="noreferrer"
@@ -110,6 +112,7 @@ export function CerniaSpotlight() {
               {MODES.map((mode, index) => (
                 <li
                   key={mode}
+                  data-gs-stagger
                   className="flex items-center justify-between py-3.5 font-mono text-xs text-ink"
                 >
                   <span className="text-muted">0{index + 1}</span>
@@ -127,6 +130,7 @@ export function CerniaSpotlight() {
               {cernia.platforms.map((platform) => (
                 <span
                   key={platform}
+                  data-gs-stagger
                   className="border border-white/12 bg-panel px-2.5 py-1 font-mono text-[11px] text-muted transition-colors hover:border-white/35 hover:text-ink"
                 >
                   {platform}

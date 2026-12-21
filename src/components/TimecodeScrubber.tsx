@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'react'
 import type { DiscordStatus } from '../hooks/useLanyard'
+import { canAnimate, gsap } from '../motion'
 
 interface TimecodeScrubberProps {
   scrollProgress: number
@@ -31,8 +33,7 @@ function formatTimecode(progress: number): string {
 }
 
 /**
- * Fixed bottom timeline/beatmap scrubber rail:
- * Live scrolling timecode + directional motion indicator + clickable chapters + 1px playhead.
+ * Fixed bottom timeline/beatmap scrubber rail with GSAP sliding active chapter pill.
  */
 export function TimecodeScrubber({
   scrollProgress,
@@ -43,6 +44,42 @@ export function TimecodeScrubber({
   status,
 }: TimecodeScrubberProps) {
   const pct = Math.max(0, Math.min(100, scrollProgress * 100))
+  const navRef = useRef<HTMLElement | null>(null)
+  const pillRef = useRef<HTMLSpanElement | null>(null)
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const initRef = useRef(false)
+
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    const pill = pillRef.current
+    const btn = btnRefs.current[activeChapter]
+    if (!nav || !pill || !btn) return
+
+    const sync = (instant: boolean) => {
+      const nRect = nav.getBoundingClientRect()
+      const bRect = btn.getBoundingClientRect()
+      const x = bRect.left - nRect.left
+      const w = bRect.width
+      if (instant || !canAnimate()) {
+        gsap.set(pill, { x, width: w, opacity: 1 })
+      } else {
+        gsap.to(pill, {
+          x,
+          width: w,
+          opacity: 1,
+          duration: 0.44,
+          ease: 'expo.out',
+          overwrite: 'auto',
+        })
+      }
+    }
+
+    sync(!initRef.current)
+    initRef.current = true
+    const onResize = () => sync(true)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [activeChapter])
 
   return (
     <header className="fixed inset-x-0 bottom-0 z-40 border-t border-white/12 bg-canvas/90 backdrop-blur-md">
@@ -70,19 +107,25 @@ export function TimecodeScrubber({
           <span className="hidden text-muted/60 sm:inline">/ 00:45:00</span>
         </div>
 
-        {/* Chapter Markers */}
-        <nav aria-label="Timeline chapters" className="flex items-center gap-1 sm:gap-2">
+        {/* Chapter Markers with GSAP Sliding Ink Pill */}
+        <nav ref={navRef} aria-label="Timeline chapters" className="relative flex items-center gap-1 sm:gap-2">
+          <span
+            ref={pillRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 bg-ink opacity-0"
+          />
           {CHAPTERS.map((ch) => {
             const isActive = activeChapter === ch.id
             return (
               <button
                 key={ch.id}
+                ref={(el) => {
+                  btnRefs.current[ch.id] = el
+                }}
                 type="button"
                 onClick={() => onJump(ch.id)}
-                className={`cursor-pointer px-2 py-1 font-mono text-[10px] tracking-[0.18em] uppercase transition-colors sm:px-2.5 ${
-                  isActive
-                    ? 'bg-ink font-semibold text-canvas'
-                    : 'text-muted hover:text-ink'
+                className={`relative z-10 cursor-pointer px-2 py-1 font-mono text-[10px] tracking-[0.18em] uppercase transition-colors duration-200 sm:px-2.5 ${
+                  isActive ? 'font-semibold text-canvas' : 'text-muted hover:text-ink'
                 }`}
               >
                 <span className="hidden md:inline">{ch.tc} </span>

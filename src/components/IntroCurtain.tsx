@@ -1,98 +1,123 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { canAnimate, gsap } from '../motion'
 
 interface IntroCurtainProps {
   onRevealStart?: () => void
 }
 
+const TITLE_CHARS = ['C', '0', 'M', 'P', 'L', 'E', 'X']
+
 /**
- * Fast, non-blocking cinema shutter entrance (~1.05s total):
- * Expands a 1px horizontal timecode playhead from center, ticks 00:00:00 -> 00:00:24,
- * then parts two matte obsidian shutter blades cleanly to unveil the dossier.
+ * GSAP cinema shutter entrance (~1.05s total):
+ * Ticks timecode 00:00:00 -> 00:00:24 with kinetic wordmark lock-in and hairline sweep,
+ * then splits two obsidian shutter blades right as the hero timeline starts underneath.
  */
 export function IntroCurtain({ onRevealStart }: IntroCurtainProps) {
-  const [phase, setPhase] = useState<'loading' | 'opening' | 'done'>(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return 'done'
-    }
-    return 'loading'
-  })
-  const [frameCount, setFrameCount] = useState(0)
+  const [visible, setVisible] = useState(() => canAnimate())
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const tcRef = useRef<HTMLSpanElement | null>(null)
+  const onRevealRef = useRef(onRevealStart)
+  onRevealRef.current = onRevealStart
 
-  useEffect(() => {
-    if (phase === 'done') {
-      onRevealStart?.()
+  useLayoutEffect(() => {
+    if (!visible) {
+      onRevealRef.current?.()
       return
     }
+    const root = rootRef.current
+    if (!root) return
 
-    let raf = 0
-    const start = performance.now()
-    const loadDuration = 480
+    const ctx = gsap.context(() => {
+      const counter = { frame: 0 }
+      const tl = gsap.timeline({
+        onComplete: () => setVisible(false),
+      })
 
-    const tick = (now: number) => {
-      const elapsed = now - start
-      const p = Math.min(1, elapsed / loadDuration)
-      setFrameCount(Math.round(p * 24))
-      if (p < 1) {
-        raf = window.requestAnimationFrame(tick)
-      }
-    }
-    raf = window.requestAnimationFrame(tick)
+      tl.fromTo(
+        '[data-curtain-char]',
+        { yPercent: 120, opacity: 0 },
+        { yPercent: 0, opacity: 1, duration: 0.42, stagger: 0.025, ease: 'expo.out' },
+        0,
+      )
+        .to(
+          counter,
+          {
+            frame: 24,
+            duration: 0.46,
+            ease: 'power2.inOut',
+            onUpdate: () => {
+              if (tcRef.current) {
+                tcRef.current.textContent = `TC 00:00:${String(Math.round(counter.frame)).padStart(2, '0')}`
+              }
+            },
+          },
+          0.02,
+        )
+        .fromTo(
+          '[data-curtain-bar]',
+          { scaleX: 0 },
+          { scaleX: 1, duration: 0.46, ease: 'power3.inOut' },
+          0.02,
+        )
+        .to(
+          '[data-curtain-center]',
+          { opacity: 0, y: -10, duration: 0.2, ease: 'power2.in' },
+          0.5,
+        )
+        .call(() => onRevealRef.current?.(), [], 0.54)
+        .to(
+          '[data-curtain-top]',
+          { yPercent: -102, duration: 0.54, ease: 'expo.inOut' },
+          0.54,
+        )
+        .to(
+          '[data-curtain-bottom]',
+          { yPercent: 102, duration: 0.54, ease: 'expo.inOut' },
+          0.54,
+        )
+    }, root)
 
-    const openTimer = window.setTimeout(() => {
-      setPhase('opening')
-      onRevealStart?.()
-    }, loadDuration + 40)
+    return () => ctx.revert()
+  }, [visible])
 
-    const doneTimer = window.setTimeout(() => {
-      setPhase('done')
-    }, loadDuration + 620)
-
-    return () => {
-      window.cancelAnimationFrame(raf)
-      window.clearTimeout(openTimer)
-      window.clearTimeout(doneTimer)
-    }
-  }, [])
-
-  if (phase === 'done') return null
-
-  const opening = phase === 'opening'
-  const progressPct = Math.min(100, (frameCount / 24) * 100)
+  if (!visible) return null
 
   return (
     <div
+      ref={rootRef}
       aria-hidden="true"
-      className={`fixed inset-0 z-50 overflow-hidden ${opening ? 'pointer-events-none' : 'pointer-events-auto'}`}
+      className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
     >
-      {/* Top Shutter Blade */}
       <div
-        className="absolute inset-x-0 top-0 h-1/2 bg-canvas transition-transform duration-[560ms] ease-[cubic-bezier(0.76,0,0.24,1)]"
-        style={{ transform: opening ? 'translateY(-100%)' : 'translateY(0%)' }}
+        data-curtain-top
+        className="absolute inset-x-0 top-0 h-1/2 border-b border-white/10 bg-canvas"
+      />
+      <div
+        data-curtain-bottom
+        className="absolute inset-x-0 bottom-0 h-1/2 border-t border-white/10 bg-canvas"
       />
 
-      {/* Bottom Shutter Blade */}
       <div
-        className="absolute inset-x-0 bottom-0 h-1/2 bg-canvas transition-transform duration-[560ms] ease-[cubic-bezier(0.76,0,0.24,1)]"
-        style={{ transform: opening ? 'translateY(100%)' : 'translateY(0%)' }}
-      />
-
-      {/* Center Timecode Playhead Split Line */}
-      <div
-        className={`absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 transition-opacity duration-300 ${
-          opening ? 'opacity-0' : 'opacity-100'
-        }`}
+        data-curtain-center
+        className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-6"
       >
-        <div className="mx-auto max-w-md">
-          <div className="mb-3 flex items-center justify-between font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
-            <span>C0MPLEX // DOSSIER</span>
-            <span className="tabular-nums text-ink">
-              TC 00:00:{String(frameCount).padStart(2, '0')}
+        <div className="mx-auto max-w-md space-y-3">
+          <div className="flex items-end justify-between font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
+            <div className="flex overflow-hidden font-display text-sm font-bold tracking-[0.24em] text-ink">
+              {TITLE_CHARS.map((ch, idx) => (
+                <span key={`${ch}-${idx}`} data-curtain-char className="inline-block">
+                  {ch}
+                </span>
+              ))}
+            </div>
+            <span ref={tcRef} className="tabular-nums text-ink">
+              TC 00:00:00
             </span>
           </div>
-          <div className="relative h-px w-full bg-white/12">
+          <div className="relative h-px w-full overflow-hidden bg-white/12">
             <div
-              className="mx-auto h-full bg-ink transition-[width] duration-75"
-              style={{ width: `${progressPct}%` }}
+              data-curtain-bar
+              className="h-full w-full origin-center bg-ink"
             />
           </div>
         </div>

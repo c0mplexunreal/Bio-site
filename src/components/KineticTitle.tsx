@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { canAnimate, gsap } from '../motion'
 
 interface KineticTitleProps {
   text: string
@@ -8,45 +9,42 @@ interface KineticTitleProps {
 const SCRAMBLE_POOL = '0123456789ABCDEFX'
 
 /**
- * Original cinema split-reel kinetic typography for the c0mplex masthead:
- * - Masked vertical slot-in reveal with brief timecode glyph lock-in on entrance
- * - Per-character vertical reel flip + subtle neighboring wave lift on hover
- * - Smooth sliding 1px playhead cursor bar tracking the active glyph
- * - Click to trigger a synchronized wave roll across the entire wordmark
+ * GSAP cinema split-reel kinetic typography for the c0mplex masthead:
+ * - Masked 3D rotateX + Y slot-in entrance with timecode glyph lock-in
+ * - Per-character vertical reel flip + elastic neighbor lift on hover
+ * - GSAP sliding playhead cursor bar tracking active letter smoothly
+ * - Click anywhere on title to trigger an interruptible elastic wave roll
  */
 export function KineticTitle({ text, ready }: KineticTitleProps) {
   const chars = Array.from(text)
   const [displayChars, setDisplayChars] = useState<string[]>(chars)
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
-  const [waving, setWaving] = useState(false)
-  const [underline, setUnderline] = useState({ left: 0, width: 0, visible: false })
   const containerRef = useRef<HTMLHeadingElement | null>(null)
   const charRefs = useRef<Array<HTMLSpanElement | null>>([])
-  const waveTimerRef = useRef<number | null>(null)
+  const underlineRef = useRef<HTMLSpanElement | null>(null)
 
   // Brief crisp glyph lock-in when entrance curtain unveils
   useEffect(() => {
     if (!ready) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduced) {
+    if (!canAnimate()) {
       setDisplayChars(chars)
       return
     }
 
     let raf = 0
     const start = performance.now()
-    const totalMs = 540
+    const totalMs = 520
 
     const animate = (now: number) => {
       const elapsed = now - start
       const next = chars.map((ch, idx) => {
-        const settleAt = 160 + idx * 52
+        const settleAt = 150 + idx * 50
         if (elapsed >= settleAt) return ch
-        const step = Math.floor((elapsed + idx * 31) / 38)
+        const step = Math.floor((elapsed + idx * 31) / 36)
         return SCRAMBLE_POOL[step % SCRAMBLE_POOL.length]
       })
       setDisplayChars(next)
-      if (elapsed < totalMs + chars.length * 52) {
+      if (elapsed < totalMs + chars.length * 50) {
         raf = window.requestAnimationFrame(animate)
       } else {
         setDisplayChars(chars)
@@ -57,38 +55,74 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
     return () => window.cancelAnimationFrame(raf)
   }, [ready, text])
 
-  useEffect(() => {
-    return () => {
-      if (waveTimerRef.current) window.clearTimeout(waveTimerRef.current)
+  // GSAP masked 3D slot-in entrance
+  useLayoutEffect(() => {
+    const root = containerRef.current
+    if (!root || !ready) return
+    if (!canAnimate()) {
+      gsap.set(root.querySelectorAll('[data-kt-slot]'), { yPercent: 0, rotateX: 0, opacity: 1 })
+      return
     }
-  }, [])
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '[data-kt-slot]',
+        { yPercent: 115, rotateX: -42, opacity: 0 },
+        {
+          yPercent: 0,
+          rotateX: 0,
+          opacity: 1,
+          duration: 0.72,
+          stagger: 0.042,
+          ease: 'expo.out',
+          clearProps: 'transform',
+        },
+      )
+    }, root)
+    return () => ctx.revert()
+  }, [ready])
 
   const focusChar = (index: number) => {
     setHoveredIdx(index)
     const span = charRefs.current[index]
     const root = containerRef.current
-    if (!span || !root) return
+    const bar = underlineRef.current
+    if (!span || !root || !bar) return
     const sRect = span.getBoundingClientRect()
     const rRect = root.getBoundingClientRect()
-    setUnderline({
-      left: sRect.left - rRect.left,
+    gsap.to(bar, {
+      x: sRect.left - rRect.left,
       width: sRect.width,
-      visible: true,
+      opacity: 1,
+      duration: 0.36,
+      ease: 'expo.out',
+      overwrite: 'auto',
     })
   }
 
   const clearFocus = () => {
     setHoveredIdx(null)
-    setUnderline((prev) => ({ ...prev, visible: false }))
+    if (underlineRef.current) {
+      gsap.to(underlineRef.current, { opacity: 0, duration: 0.25, ease: 'power2.out', overwrite: 'auto' })
+    }
   }
 
   const triggerWave = () => {
-    if (waveTimerRef.current) window.clearTimeout(waveTimerRef.current)
-    setWaving(false)
-    window.requestAnimationFrame(() => {
-      setWaving(true)
-      waveTimerRef.current = window.setTimeout(() => setWaving(false), 780)
-    })
+    if (!canAnimate()) return
+    const els = charRefs.current.filter((x): x is HTMLSpanElement => Boolean(x))
+    gsap.fromTo(
+      els,
+      { yPercent: 0, rotateZ: 0 },
+      {
+        yPercent: -16,
+        rotateZ: -3,
+        duration: 0.22,
+        stagger: 0.032,
+        ease: 'power2.out',
+        yoyo: true,
+        repeat: 1,
+        overwrite: 'auto',
+      },
+    )
   }
 
   return (
@@ -97,6 +131,7 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
       aria-label={text}
       onPointerLeave={clearFocus}
       onClick={triggerWave}
+      style={{ perspective: '700px' }}
       className="relative mt-4 inline-flex cursor-pointer select-none items-baseline pb-2 font-display text-6xl font-bold tracking-[-0.04em] leading-[0.95] text-ink sm:text-8xl lg:text-[6.8rem]"
     >
       {chars.map((char, idx) => {
@@ -112,23 +147,13 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
               charRefs.current[idx] = el
             }}
             onPointerEnter={() => focusChar(idx)}
-            className={`relative inline-block overflow-hidden align-bottom transition-transform duration-300 ease-out ${neighborLift} ${
-              waving ? 'kinetic-wave-char' : ''
-            }`}
-            style={{
-              animationDelay: waving ? `${idx * 38}ms` : undefined,
-            }}
+            className={`relative inline-block overflow-hidden align-bottom transition-transform duration-300 ease-out ${neighborLift}`}
           >
-            {/* Entrance Masked Slot Wrapper */}
             <span
-              className="block transition-[transform,opacity] duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{
-                transitionDelay: `${70 + idx * 42}ms`,
-                transform: ready ? 'translateY(0%)' : 'translateY(112%)',
-                opacity: ready ? 1 : 0,
-              }}
+              data-kt-slot
+              className="block will-change-transform"
+              style={ready ? undefined : { opacity: 0, transform: 'translateY(115%)' }}
             >
-              {/* Primary Solid Glyph */}
               <span
                 className={`block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   isHovered ? '-translate-y-full' : 'translate-y-0'
@@ -137,7 +162,6 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
                 {displayChars[idx] ?? char}
               </span>
 
-              {/* Twin Kinetic Reel Glyph Rolling In From Below on Hover */}
               <span
                 aria-hidden="true"
                 className={`pointer-events-none absolute inset-0 block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -155,15 +179,11 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
         )
       })}
 
-      {/* Smooth Sliding 1px Playhead Underline Tracking Active Letter */}
+      {/* GSAP Smooth Sliding Playhead Underline */}
       <span
+        ref={underlineRef}
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 h-[2px] bg-ink transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        style={{
-          left: `${underline.left}px`,
-          width: `${underline.width}px`,
-          opacity: underline.visible ? 1 : 0,
-        }}
+        className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-ink opacity-0"
       />
     </h1>
   )

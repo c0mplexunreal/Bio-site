@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react'
 import { SITE_CONFIG } from '../config'
 import type { OsuLiveProfile } from '../hooks/useOsuStats'
+import { canAnimate, gsap } from '../motion'
 import { OsuMark } from './SocialIcons'
 
 interface OsuCardProps {
@@ -33,6 +35,49 @@ function formatPlayTime(seconds: number | null): string {
 }
 
 export function OsuCard({ profile }: OsuCardProps) {
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const globalRef = useRef<HTMLParagraphElement | null>(null)
+  const countryRef = useRef<HTMLParagraphElement | null>(null)
+  const ppRef = useRef<HTMLParagraphElement | null>(null)
+  const accRef = useRef<HTMLParagraphElement | null>(null)
+
+  useEffect(() => {
+    const card = cardRef.current
+    if (!card || !canAnimate()) return
+    const tweens: gsap.core.Tween[] = []
+
+    const animateVal = (
+      el: HTMLElement | null,
+      val: number | null,
+      fmt: (n: number) => string,
+    ) => {
+      if (!el || val === null || Number.isNaN(val)) return
+      const obj = { v: 0 }
+      tweens.push(
+        gsap.to(obj, {
+          v: val,
+          duration: 1.05,
+          ease: 'expo.out',
+          scrollTrigger: {
+            trigger: card,
+            start: 'top 85%',
+            once: true,
+          },
+          onUpdate: () => {
+            el.textContent = fmt(obj.v)
+          },
+        }),
+      )
+    }
+
+    animateVal(globalRef.current, profile.globalRank, (n) => `#${Math.round(n).toLocaleString('en-US')}`)
+    animateVal(countryRef.current, profile.countryRank, (n) => `#${Math.round(n).toLocaleString('en-US')}`)
+    animateVal(ppRef.current, profile.pp, (n) => `${Math.round(n).toLocaleString('en-US')} pp`)
+    animateVal(accRef.current, profile.accuracy, (n) => `${n.toFixed(2)}%`)
+
+    return () => tweens.forEach((tw) => tw.kill())
+  }, [profile.globalRank, profile.countryRank, profile.pp, profile.accuracy])
+
   const grades = [
     { label: 'SSH', value: profile.gradeSSH },
     { label: 'SS', value: profile.gradeSS },
@@ -45,7 +90,7 @@ export function OsuCard({ profile }: OsuCardProps) {
     profile.levelProgress !== null ? Math.max(0, Math.min(100, profile.levelProgress)) : 0
 
   return (
-    <div className="border border-white/12 bg-panel">
+    <div ref={cardRef} className="editorial-glare border border-white/12 bg-panel">
       {/* Top Status Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3 font-mono text-[10px] tracking-[0.24em] text-muted uppercase sm:px-7">
         <span className="inline-flex items-center gap-2 text-ink">
@@ -126,6 +171,7 @@ export function OsuCard({ profile }: OsuCardProps) {
           </div>
 
           <a
+            data-bio-magnetic
             href={SITE_CONFIG.osu.profileUrl}
             target="_blank"
             rel="noreferrer"
@@ -139,35 +185,35 @@ export function OsuCard({ profile }: OsuCardProps) {
 
       {/* Primary KPI Row */}
       <div className="grid grid-cols-2 border-b border-white/10 md:grid-cols-4">
-        <div className="border-b border-r border-white/10 bg-canvas/45 px-5 py-5 md:border-b-0 sm:px-6">
+        <div data-gs-stagger className="border-b border-r border-white/10 bg-canvas/45 px-5 py-5 md:border-b-0 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
             GLOBAL RANK
           </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+          <p ref={globalRef} className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
             {formatNum(profile.globalRank, '#')}
           </p>
         </div>
-        <div className="border-b border-white/10 bg-canvas/45 px-5 py-5 md:border-b-0 md:border-r sm:px-6">
+        <div data-gs-stagger className="border-b border-white/10 bg-canvas/45 px-5 py-5 md:border-b-0 md:border-r sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
             COUNTRY ({profile.countryCode})
           </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+          <p ref={countryRef} className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
             {formatNum(profile.countryRank, '#')}
           </p>
         </div>
-        <div className="border-r border-white/10 bg-canvas/45 px-5 py-5 sm:px-6">
+        <div data-gs-stagger className="border-r border-white/10 bg-canvas/45 px-5 py-5 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
             PP
           </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+          <p ref={ppRef} className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
             {profile.pp !== null ? `${formatNum(profile.pp)} pp` : '--'}
           </p>
         </div>
-        <div className="bg-canvas/45 px-5 py-5 sm:px-6">
+        <div data-gs-stagger className="bg-canvas/45 px-5 py-5 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
             ACCURACY
           </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+          <p ref={accRef} className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
             {formatAcc(profile.accuracy)}
           </p>
         </div>

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SITE_CONFIG } from './config'
 import { useLanyard, type DiscordStatus } from './hooks/useLanyard'
 import { useOsuStats } from './hooks/useOsuStats'
+import { bindEditorialGlare, bindMagnetic, canAnimate, gsap, ScrollTrigger } from './motion'
 import { IntroCurtain } from './components/IntroCurtain'
 import { KineticTitle } from './components/KineticTitle'
 import { BeatmapField } from './components/BeatmapField'
@@ -13,11 +14,6 @@ import { OsuCard } from './components/OsuCard'
 import { ProjectsSection } from './components/ProjectsSection'
 import { SocialIcon } from './components/SocialIcons'
 
-interface ChapterViewState {
-  inView: boolean
-  dir: 'down' | 'up'
-}
-
 export default function App() {
   const [entranceReady, setEntranceReady] = useState(false)
   const [copiedDiscord, setCopiedDiscord] = useState(false)
@@ -25,11 +21,6 @@ export default function App() {
   const [scrollDir, setScrollDir] = useState<'down' | 'up'>('down')
   const [isScrolling, setIsScrolling] = useState(false)
   const [activeChapter, setActiveChapter] = useState('intro')
-  const [chapters, setChapters] = useState<Record<string, ChapterViewState>>({
-    cernia: { inView: false, dir: 'down' },
-    osu: { inView: false, dir: 'down' },
-    archive: { inView: false, dir: 'down' },
-  })
 
   const chapterRefs = useRef<Record<string, HTMLElement | null>>({})
   const mainRef = useRef<HTMLElement | null>(null)
@@ -106,11 +97,6 @@ export default function App() {
           mainRef.current.style.transform =
             Math.abs(skewDeg) > 0.01 ? `skewY(${skewDeg.toFixed(3)}deg)` : ''
         }
-
-        if (portraitParallaxRef.current) {
-          const parallaxY = Math.max(-36, Math.min(48, curY * 0.08))
-          portraitParallaxRef.current.style.transform = `translate3d(0, ${parallaxY.toFixed(1)}px, 0)`
-        }
       }
       raf = window.requestAnimationFrame(motionLoop)
     }
@@ -128,43 +114,116 @@ export default function App() {
     }
   }, [])
 
-  // Bidirectional Scroll-Up & Scroll-Down Chapter Observer
+  // Continuous magnetic buttons + optical silver glare on dark editorial panels
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          const id = (entry.target as HTMLElement).id
-          if (!id || id === 'intro') return
-
-          setChapters((prev) => {
-            const existing = prev[id] ?? { inView: false, dir: 'down' }
-            if (entry.isIntersecting) {
-              if (existing.inView) return prev
-              return {
-                ...prev,
-                [id]: { inView: true, dir: scrollDirRef.current },
-              }
-            }
-            // Only reset once the section completely leaves the viewport
-            const rect = entry.boundingClientRect
-            const fullyOutside = rect.bottom < -40 || rect.top > window.innerHeight + 40
-            if (!fullyOutside || !existing.inView) return prev
-            return {
-              ...prev,
-              [id]: { inView: false, dir: rect.top > 0 ? 'down' : 'up' },
-            }
-          })
-        })
-      },
-      { threshold: [0, 0.12] },
-    )
-
-    ;['cernia', 'osu', 'archive'].forEach((id) => {
-      const el = chapterRefs.current[id]
-      if (el) observer.observe(el)
+    const root = mainRef.current
+    if (!root || !canAnimate()) return
+    const cleanups: (() => void)[] = []
+    root.querySelectorAll<HTMLElement>('[data-bio-magnetic]').forEach((el) => {
+      cleanups.push(bindMagnetic(el, 6))
     })
+    root.querySelectorAll<HTMLElement>('.editorial-glare').forEach((el) => {
+      cleanups.push(bindEditorialGlare(el))
+    })
+    return () => cleanups.forEach((fn) => fn())
+  }, [])
 
-    return () => observer.disconnect()
+  // GSAP ScrollTrigger Choreography for all chapters (bidirectional scroll up & down)
+  useLayoutEffect(() => {
+    const root = mainRef.current
+    if (!root || !canAnimate()) return
+
+    const ctx = gsap.context(() => {
+      // Smooth portrait scrub parallax tied to intro scroll
+      if (portraitParallaxRef.current && chapterRefs.current.intro) {
+        gsap.fromTo(
+          portraitParallaxRef.current,
+          { yPercent: -2 },
+          {
+            yPercent: 9,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: chapterRefs.current.intro,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.85,
+            },
+          },
+        )
+      }
+
+      // Bidirectional chapter choreography
+      ;['cernia', 'osu', 'archive'].forEach((id) => {
+        const sec = chapterRefs.current[id]
+        if (!sec) return
+
+        const divider = sec.querySelector<HTMLElement>('[data-gs-divider]')
+        if (divider) {
+          gsap.fromTo(
+            divider,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              duration: 0.78,
+              ease: 'expo.out',
+              transformOrigin: 'left center',
+              scrollTrigger: {
+                trigger: sec,
+                start: 'top 88%',
+                toggleActions: 'play none none reverse',
+              },
+            },
+          )
+        }
+
+        const blocks = sec.querySelectorAll<HTMLElement>('[data-gs-reveal]')
+        if (blocks.length > 0) {
+          gsap.fromTo(
+            blocks,
+            { opacity: 0, y: 32, scale: 0.985 },
+            {
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              duration: 0.68,
+              stagger: 0.09,
+              ease: 'expo.out',
+              clearProps: 'transform',
+              scrollTrigger: {
+                trigger: sec,
+                start: 'top 86%',
+                toggleActions: 'play none none reverse',
+              },
+            },
+          )
+        }
+
+        const chips = sec.querySelectorAll<HTMLElement>('[data-gs-stagger]')
+        if (chips.length > 0) {
+          gsap.fromTo(
+            chips,
+            { opacity: 0, y: 14 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.48,
+              stagger: 0.032,
+              ease: 'expo.out',
+              clearProps: 'transform',
+              scrollTrigger: {
+                trigger: sec,
+                start: 'top 80%',
+                toggleActions: 'play none none reverse',
+              },
+            },
+          )
+        }
+      })
+
+      ScrollTrigger.refresh()
+    }, root)
+
+    return () => ctx.revert()
   }, [])
 
   const status: DiscordStatus = lanyard?.discord_status ?? 'offline'
@@ -245,6 +304,7 @@ export default function App() {
               >
                 <button
                   type="button"
+                  data-bio-magnetic
                   onClick={() => jumpToChapter('cernia')}
                   className="inline-flex h-11 cursor-pointer items-center gap-2 bg-ink px-6 font-mono text-xs font-semibold tracking-[0.18em] text-canvas uppercase transition-opacity hover:opacity-85"
                 >
@@ -253,6 +313,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  data-bio-magnetic
                   onClick={() => jumpToChapter('osu')}
                   className="inline-flex h-11 cursor-pointer items-center gap-2 border border-white/20 px-6 font-mono text-xs tracking-[0.18em] text-ink uppercase transition-colors hover:border-white/55"
                 >
@@ -293,50 +354,48 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current.cernia = el
           }}
-          data-inview={chapters.cernia?.inView ? 'true' : 'false'}
-          data-dir={chapters.cernia?.dir ?? 'down'}
-          className="scroll-chapter relative scroll-mt-8 py-20 sm:py-24"
+          className="relative scroll-mt-8 py-20 sm:py-24"
         >
           <div
+            data-gs-divider
             aria-hidden="true"
-            className="chapter-divider absolute inset-x-0 top-0 h-px bg-white/12"
+            className="absolute inset-x-0 top-0 h-px bg-white/12"
           />
-          <div className="chapter-item">
+          <div data-gs-reveal>
             <CerniaSpotlight />
           </div>
         </section>
 
         {/* ================================================================
-            CHAPTER 00:30 - FULL-WIDTH OSU! TELEMETRY & TOOLKIT
+            CHAPTER 00:30 - FULL-WIDTH OSU! TELEMETRY
            ================================================================ */}
         <section
           id="osu"
           ref={(el) => {
             chapterRefs.current.osu = el
           }}
-          data-inview={chapters.osu?.inView ? 'true' : 'false'}
-          data-dir={chapters.osu?.dir ?? 'down'}
-          className="scroll-chapter relative scroll-mt-8 py-20 sm:py-24"
+          className="relative scroll-mt-8 py-20 sm:py-24"
         >
           <div
+            data-gs-divider
             aria-hidden="true"
-            className="chapter-divider absolute inset-x-0 top-0 h-px bg-white/12"
+            className="absolute inset-x-0 top-0 h-px bg-white/12"
           />
-            <div className="chapter-item flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
-                  TC 00:30 // OSU!
-                </p>
-                <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
-                  osu!standard
-                </h2>
-              </div>
-              <p className="max-w-md text-sm text-muted">
-                Live player profile &amp; stats.
+          <div data-gs-reveal className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
+                TC 00:30 // OSU!
               </p>
+              <h2 className="mt-2 font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
+                osu!standard
+              </h2>
             </div>
+            <p className="max-w-md text-sm text-muted">
+              Live player profile &amp; stats.
+            </p>
+          </div>
 
-          <div className="chapter-item chapter-delay-1 mt-10">
+          <div data-gs-reveal className="mt-10">
             <OsuCard profile={osuProfile} />
           </div>
         </section>
@@ -349,17 +408,16 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current.archive = el
           }}
-          data-inview={chapters.archive?.inView ? 'true' : 'false'}
-          data-dir={chapters.archive?.dir ?? 'down'}
-          className="scroll-chapter relative scroll-mt-8 py-20 sm:py-24"
+          className="relative scroll-mt-8 py-20 sm:py-24"
         >
           <div
+            data-gs-divider
             aria-hidden="true"
-            className="chapter-divider absolute inset-x-0 top-0 h-px bg-white/12"
+            className="absolute inset-x-0 top-0 h-px bg-white/12"
           />
           <div className="space-y-16">
             {/* Projects Table */}
-            <div className="chapter-item">
+            <div data-gs-reveal>
               <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
                 TC 00:45 // ARCHIVE &amp; LINKS
               </p>
@@ -376,7 +434,7 @@ export default function App() {
             </div>
 
             {/* Direct Channels Grid */}
-            <div className="chapter-item chapter-delay-1">
+            <div data-gs-reveal>
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
@@ -389,6 +447,7 @@ export default function App() {
 
                 <button
                   type="button"
+                  data-bio-magnetic
                   onClick={copyDiscordUsername}
                   className="cursor-pointer border border-white/20 px-4 py-2 font-mono text-[11px] tracking-[0.2em] text-ink uppercase transition-colors hover:border-white/55 hover:bg-ink hover:text-canvas"
                 >
@@ -399,10 +458,11 @@ export default function App() {
               <div className="mt-6 grid grid-cols-1 border-l border-t border-white/12 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Discord Primary Cell */}
                 <a
+                  data-gs-stagger
                   href={SITE_CONFIG.discord.profileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
+                  className="editorial-glare group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
                 >
                   <div className="flex items-center justify-between">
                     <SocialIcon id="discord" className="h-4 w-4 text-ink" />
@@ -422,10 +482,11 @@ export default function App() {
                 {SITE_CONFIG.socials.map((item) => (
                   <a
                     key={item.id}
+                    data-gs-stagger
                     href={item.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
+                    className="editorial-glare group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
                   >
                     <div className="flex items-center justify-between">
                       <SocialIcon id={item.id} className="h-4 w-4 text-ink" />
@@ -447,7 +508,7 @@ export default function App() {
             </div>
 
             {/* Minimal Editorial Colophon */}
-            <footer className="chapter-item chapter-delay-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-6 font-mono text-[10px] tracking-[0.26em] text-muted uppercase">
+            <footer data-gs-reveal className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-6 font-mono text-[10px] tracking-[0.26em] text-muted uppercase">
               <span>C0MPLEX.SITE // LOCAL CRAFT</span>
               <a
                 href={SITE_CONFIG.cernia.webUrl}
