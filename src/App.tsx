@@ -30,15 +30,16 @@ export default function App() {
   const [pulseSeq, setPulseSeq] = useState(0)
   const [scrubberProgress, setScrubberProgress] = useState(0)
 
-  const stageRef = useRef<HTMLDivElement | null>(null)
-  const activeScrollRef = useRef<HTMLDivElement | null>(null)
+  const stageRootRef = useRef<HTMLDivElement | null>(null)
+  const layerRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null])
+  const scrollRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null])
   const flashStampRef = useRef<HTMLDivElement | null>(null)
   const progressObjRef = useRef({ p: 0 })
+  const activeTlRef = useRef<gsap.core.Timeline | null>(null)
   const lockRef = useRef(false)
+  const lastWheelAtRef = useRef(0)
   const chapterIdxRef = useRef(0)
   const touchStartYRef = useRef<number | null>(null)
-
-  chapterIdxRef.current = chapterIdx
 
   const { data: lanyard, connected: lanyardConnected } = useLanyard(SITE_CONFIG.discord.userId)
   const { profile: osuProfile } = useOsuStats()
@@ -53,12 +54,82 @@ export default function App() {
     }
   }
 
+  // Bind magnetic + glare once across all mounted chapter layers
+  useEffect(() => {
+    const root = stageRootRef.current
+    if (!root) return
+    const cleanups: (() => void)[] = []
+    root.querySelectorAll<HTMLElement>('[data-bio-magnetic]').forEach((el) => {
+      cleanups.push(bindMagnetic(el, 7))
+    })
+    root.querySelectorAll<HTMLElement>('.editorial-glare').forEach((el) => {
+      cleanups.push(bindEditorialGlare(el))
+    })
+    return () => cleanups.forEach((fn) => fn())
+  }, [])
+
+  // Initial stacked-layer visibility setup + Intro entrance choreography
+  useLayoutEffect(() => {
+    layerRefs.current.forEach((layer, idx) => {
+      if (!layer) return
+      if (idx === 0) {
+        gsap.set(layer, { autoAlpha: 1, yPercent: 0, scale: 1, zIndex: 2, pointerEvents: 'auto' })
+      } else {
+        gsap.set(layer, { autoAlpha: 0, yPercent: 16, scale: 0.96, zIndex: 1, pointerEvents: 'none' })
+      }
+    })
+  }, [])
+
+  // Play Intro chapter entrance once curtain parts
+  useLayoutEffect(() => {
+    const introLayer = layerRefs.current[0]
+    if (!introLayer || !entranceReady || !canAnimate()) return
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '[data-ch-divider]',
+        { scaleX: 0 },
+        { scaleX: 1, duration: 0.78, ease: 'expo.out', transformOrigin: 'left center' },
+      )
+      gsap.fromTo(
+        '[data-ch-mask]',
+        { clipPath: 'inset(100% 0% 0% 0%)', y: 24, opacity: 0.3 },
+        {
+          clipPath: 'inset(0% 0% 0% 0%)',
+          y: 0,
+          opacity: 1,
+          duration: 0.8,
+          delay: 0.08,
+          ease: 'expo.out',
+          clearProps: 'clipPath,transform',
+        },
+      )
+      gsap.fromTo(
+        '[data-ch-item]',
+        { opacity: 0, y: 32 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.65,
+          stagger: 0.06,
+          ease: 'expo.out',
+          clearProps: 'transform',
+        },
+      )
+    }, introLayer)
+    return () => ctx.revert()
+  }, [entranceReady])
+
+  // Single unified GSAP cross-transition between persistent chapter layers (zero unmount/flash-back)
   const goToChapter = useCallback((nextIdx: number) => {
     const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, nextIdx))
-    const cur = chapterIdxRef.current
-    if (clamped === cur || lockRef.current) return
+    const prevIdx = chapterIdxRef.current
+    if (clamped === prevIdx || lockRef.current) return
 
-    const dir: 'down' | 'up' = clamped > cur ? 'down' : 'up'
+    const dir: 'down' | 'up' = clamped > prevIdx ? 'down' : 'up'
+    const sign = dir === 'down' ? 1 : -1
+
+    chapterIdxRef.current = clamped
+    setChapterIdx(clamped)
     setTransitionDir(dir)
     setPulseSeq((n) => n + 1)
 
@@ -71,57 +142,159 @@ export default function App() {
       onUpdate: () => setScrubberProgress(progressObjRef.current.p),
     })
 
-    if (!canAnimate()) {
-      setChapterIdx(clamped)
+    const outLayer = layerRefs.current[prevIdx]
+    const inLayer = layerRefs.current[clamped]
+    const inScroll = scrollRefs.current[clamped]
+    if (inScroll) inScroll.scrollTop = 0
+
+    if (!outLayer || !inLayer || !canAnimate()) {
+      layerRefs.current.forEach((layer, idx) => {
+        if (!layer) return
+        gsap.set(layer, {
+          autoAlpha: idx === clamped ? 1 : 0,
+          yPercent: 0,
+          scale: 1,
+          zIndex: idx === clamped ? 2 : 1,
+          pointerEvents: idx === clamped ? 'auto' : 'none',
+        })
+      })
       return
     }
 
     lockRef.current = true
     setIsTransitioning(true)
+    activeTlRef.current?.kill()
 
-    const stage = stageRef.current
+    // Ensure all other layers stay hidden
+    layerRefs.current.forEach((layer, idx) => {
+      if (!layer || idx === prevIdx || idx === clamped) return
+      gsap.set(layer, { autoAlpha: 0, zIndex: 0, pointerEvents: 'none' })
+    })
+
     const stamp = flashStampRef.current
-
     if (stamp) {
       stamp.textContent = CHAPTERS[clamped].tc
+      gsap.killTweensOf(stamp)
       gsap.fromTo(
         stamp,
-        { opacity: 0, scale: 0.86, y: dir === 'down' ? 40 : -40 },
+        { opacity: 0, scale: 0.88, y: sign * 36 },
         {
-          opacity: 0.14,
+          opacity: 0.12,
           scale: 1,
           y: 0,
           duration: 0.28,
           ease: 'expo.out',
           onComplete: () => {
-            gsap.to(stamp, { opacity: 0, scale: 1.08, duration: 0.44, ease: 'power2.in' })
+            gsap.to(stamp, { opacity: 0, scale: 1.07, duration: 0.42, ease: 'power2.in' })
           },
         },
       )
     }
 
-    if (stage) {
-      gsap.to(stage, {
-        opacity: 0,
-        yPercent: dir === 'down' ? -9 : 9,
-        scale: 0.94,
-        rotateX: dir === 'down' ? 5 : -5,
-        duration: 0.3,
-        ease: 'power3.in',
-        onComplete: () => {
-          setChapterIdx(clamped)
-          window.setTimeout(() => {
-            lockRef.current = false
-            setIsTransitioning(false)
-          }, 420)
-        },
-      })
-    } else {
-      setChapterIdx(clamped)
-      window.setTimeout(() => {
+    const tl = gsap.timeline({
+      onComplete: () => {
+        gsap.set(outLayer, { autoAlpha: 0, zIndex: 1, pointerEvents: 'none', clearProps: 'transform' })
+        gsap.set(inLayer, { zIndex: 2, pointerEvents: 'auto', clearProps: 'transform' })
         lockRef.current = false
         setIsTransitioning(false)
-      }, 420)
+      },
+    })
+    activeTlRef.current = tl
+
+    gsap.set(outLayer, { zIndex: 2, pointerEvents: 'none' })
+    gsap.set(inLayer, {
+      zIndex: 3,
+      pointerEvents: 'none',
+      autoAlpha: 0,
+      yPercent: sign * 14,
+      scale: 0.96,
+    })
+
+    // Simultaneous overlapping exit + entrance (no empty dead gap, no jump back)
+    tl.to(
+      outLayer,
+      {
+        autoAlpha: 0,
+        yPercent: sign * -14,
+        scale: 0.94,
+        duration: 0.44,
+        ease: 'power3.inOut',
+      },
+      0,
+    ).to(
+      inLayer,
+      {
+        autoAlpha: 1,
+        yPercent: 0,
+        scale: 1,
+        duration: 0.62,
+        ease: 'expo.out',
+      },
+      0.1,
+    )
+
+    const dividers = inLayer.querySelectorAll<HTMLElement>('[data-ch-divider]')
+    if (dividers.length > 0) {
+      tl.fromTo(
+        dividers,
+        { scaleX: 0 },
+        { scaleX: 1, duration: 0.68, ease: 'expo.out', transformOrigin: 'left center' },
+        0.14,
+      )
+    }
+
+    const masks = inLayer.querySelectorAll<HTMLElement>('[data-ch-mask]')
+    if (masks.length > 0) {
+      tl.fromTo(
+        masks,
+        {
+          clipPath: sign > 0 ? 'inset(24% 0% 0% 0%)' : 'inset(0% 0% 24% 0%)',
+          y: sign * 24,
+        },
+        {
+          clipPath: 'inset(0% 0% 0% 0%)',
+          y: 0,
+          duration: 0.66,
+          stagger: 0.06,
+          ease: 'expo.out',
+          clearProps: 'clipPath,transform',
+        },
+        0.14,
+      )
+    }
+
+    const items = inLayer.querySelectorAll<HTMLElement>('[data-ch-item]')
+    if (items.length > 0) {
+      tl.fromTo(
+        items,
+        { opacity: 0, y: sign * 30 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.56,
+          stagger: 0.05,
+          ease: 'expo.out',
+          clearProps: 'transform',
+        },
+        0.16,
+      )
+    }
+
+    const staggers = inLayer.querySelectorAll<HTMLElement>('[data-gs-stagger]')
+    if (staggers.length > 0) {
+      tl.fromTo(
+        staggers,
+        { opacity: 0, y: sign * 18 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.46,
+          stagger: 0.032,
+          ease: 'expo.out',
+          clearProps: 'transform',
+        },
+        0.22,
+      )
     }
   }, [])
 
@@ -133,16 +306,17 @@ export default function App() {
     [goToChapter],
   )
 
-  // Wheel, Keyboard & Touch-Swipe Chapter Paging (respects internal chapter scroll on short screens)
+  // Wheel, Keyboard & Touch-Swipe Chapter Paging with trackpad inertia guard
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
-      if (lockRef.current) {
+      const now = performance.now()
+      if (lockRef.current || now - lastWheelAtRef.current < 720) {
         e.preventDefault()
         return
       }
-      if (Math.abs(e.deltaY) < 16) return
+      if (Math.abs(e.deltaY) < 20) return
 
-      const scroller = activeScrollRef.current
+      const scroller = scrollRefs.current[chapterIdxRef.current]
       if (scroller) {
         const atTop = scroller.scrollTop <= 4
         const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4
@@ -152,9 +326,11 @@ export default function App() {
 
       if (e.deltaY > 0 && chapterIdxRef.current < CHAPTERS.length - 1) {
         e.preventDefault()
+        lastWheelAtRef.current = now
         goToChapter(chapterIdxRef.current + 1)
       } else if (e.deltaY < 0 && chapterIdxRef.current > 0) {
         e.preventDefault()
+        lastWheelAtRef.current = now
         goToChapter(chapterIdxRef.current - 1)
       }
     }
@@ -188,7 +364,7 @@ export default function App() {
       touchStartYRef.current = null
       if (Math.abs(deltaY) < 48) return
 
-      const scroller = activeScrollRef.current
+      const scroller = scrollRefs.current[chapterIdxRef.current]
       if (scroller) {
         const atTop = scroller.scrollTop <= 4
         const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4
@@ -212,125 +388,6 @@ export default function App() {
     }
   }, [goToChapter])
 
-  // High-impact GSAP Entrance Choreography + Magnetic + Optical Glare on every Chapter switch
-  useLayoutEffect(() => {
-    const stage = stageRef.current
-    if (!stage) return
-    if (activeScrollRef.current) {
-      activeScrollRef.current.scrollTop = 0
-    }
-
-    const cleanups: (() => void)[] = []
-    stage.querySelectorAll<HTMLElement>('[data-bio-magnetic]').forEach((el) => {
-      cleanups.push(bindMagnetic(el, 7))
-    })
-    stage.querySelectorAll<HTMLElement>('.editorial-glare').forEach((el) => {
-      cleanups.push(bindEditorialGlare(el))
-    })
-
-    if (!canAnimate() || (chapterIdx === 0 && !entranceReady)) {
-      gsap.set(stage, { opacity: 1, yPercent: 0, scale: 1, rotateX: 0 })
-      return () => cleanups.forEach((fn) => fn())
-    }
-
-    const sign = transitionDir === 'down' ? 1 : -1
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        stage,
-        {
-          opacity: 0,
-          yPercent: sign * 9,
-          scale: 0.95,
-          rotateX: sign * -5,
-        },
-        {
-          opacity: 1,
-          yPercent: 0,
-          scale: 1,
-          rotateX: 0,
-          duration: 0.62,
-          ease: 'expo.out',
-          clearProps: 'transform',
-        },
-      )
-
-      const dividers = stage.querySelectorAll<HTMLElement>('[data-ch-divider]')
-      if (dividers.length > 0) {
-        gsap.fromTo(
-          dividers,
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            duration: 0.78,
-            ease: 'expo.out',
-            transformOrigin: 'left center',
-          },
-        )
-      }
-
-      const masks = stage.querySelectorAll<HTMLElement>('[data-ch-mask]')
-      if (masks.length > 0) {
-        gsap.fromTo(
-          masks,
-          {
-            clipPath: sign > 0 ? 'inset(100% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)',
-            y: sign * 28,
-            opacity: 0.25,
-          },
-          {
-            clipPath: 'inset(0% 0% 0% 0%)',
-            y: 0,
-            opacity: 1,
-            duration: 0.78,
-            stagger: 0.08,
-            ease: 'expo.out',
-            clearProps: 'clipPath,transform',
-          },
-        )
-      }
-
-      const items = stage.querySelectorAll<HTMLElement>('[data-ch-item]')
-      if (items.length > 0) {
-        gsap.fromTo(
-          items,
-          { opacity: 0, y: sign * 40, scale: 0.96 },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.68,
-            stagger: 0.065,
-            ease: 'expo.out',
-            clearProps: 'transform',
-          },
-        )
-      }
-
-      const staggers = stage.querySelectorAll<HTMLElement>('[data-gs-stagger]')
-      if (staggers.length > 0) {
-        gsap.fromTo(
-          staggers,
-          { opacity: 0, y: sign * 22, scale: 0.96 },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.52,
-            delay: 0.12,
-            stagger: 0.036,
-            ease: 'expo.out',
-            clearProps: 'transform',
-          },
-        )
-      }
-    }, stage)
-
-    return () => {
-      ctx.revert()
-      cleanups.forEach((fn) => fn())
-    }
-  }, [chapterIdx, entranceReady, transitionDir])
-
   const status: DiscordStatus = lanyard?.discord_status ?? 'offline'
   const activeChapterObj = CHAPTERS[chapterIdx]
 
@@ -351,7 +408,7 @@ export default function App() {
       <div
         ref={flashStampRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center font-display text-[24vw] font-bold tracking-[-0.06em] text-ink opacity-0 select-none"
+        className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center font-display text-[22vw] font-bold tracking-[-0.06em] text-ink opacity-0 select-none"
       >
         00:00
       </div>
@@ -391,310 +448,342 @@ export default function App() {
         })}
       </aside>
 
-      {/* FULL-VIEWPORT PAGED CHAPTER STAGE */}
+      {/* PERSISTENT STACKED 4-CHAPTER STAGE */}
       <div
-        className="relative z-10 h-[calc(100dvh-3rem)] w-full"
-        style={{ perspective: '1200px' }}
+        ref={stageRootRef}
+        className="relative z-10 h-[calc(100dvh-3rem)] w-full overflow-hidden"
       >
+        {/* CHAPTER 0 - 00:00 INTRO */}
         <div
-          ref={stageRef}
-          className="h-full w-full will-change-transform"
+          ref={(el) => {
+            layerRefs.current[0] = el
+          }}
+          aria-hidden={chapterIdx !== 0}
+          className="absolute inset-0 will-change-transform"
         >
           <div
-            ref={activeScrollRef}
+            ref={(el) => {
+              scrollRefs.current[0] = el
+            }}
             className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
           >
-            <main className="mx-auto my-auto w-full max-w-6xl">
-              {/* ================================================================
-                  CHAPTER 0 - 00:00 INTRO (MAGAZINE COVER SPREAD)
-                 ================================================================ */}
-              {chapterIdx === 0 && (
-                <section id="intro" className="w-full py-2">
-                  <div className="relative pb-3">
-                    <div
-                      data-ch-item
-                      className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-[0.26em] text-muted uppercase"
+            <section id="intro" className="mx-auto my-auto w-full max-w-6xl py-2">
+              <div className="relative pb-3">
+                <div
+                  data-ch-item
+                  className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-[0.26em] text-muted uppercase"
+                >
+                  <span>TC 00:00 // PERSONAL DOSSIER</span>
+                  <span>
+                    {SITE_CONFIG.profile.location} // {SITE_CONFIG.osu.modeLabel.toUpperCase()}
+                  </span>
+                </div>
+                <div
+                  data-ch-divider
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                />
+              </div>
+
+              <div className="mt-8 grid items-center gap-8 lg:mt-10 lg:grid-cols-12 lg:gap-12">
+                <div className="lg:col-span-7">
+                  <p
+                    data-ch-item
+                    className="font-mono text-xs tracking-[0.22em] text-muted uppercase"
+                  >
+                    {SITE_CONFIG.profile.role}
+                  </p>
+
+                  <KineticTitle
+                    text={SITE_CONFIG.profile.displayName}
+                    ready={entranceReady}
+                  />
+
+                  <p
+                    data-ch-item
+                    className="mt-4 max-w-xl text-base leading-relaxed text-muted sm:text-lg"
+                  >
+                    {SITE_CONFIG.profile.bio}
+                  </p>
+
+                  <div data-ch-item className="mt-6">
+                    <DiscordRpcCard
+                      lanyard={lanyard}
+                      connected={lanyardConnected}
+                      copied={copiedDiscord}
+                      onCopyHandle={copyDiscordUsername}
+                    />
+                  </div>
+
+                  <div data-ch-item className="mt-7 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      data-bio-magnetic
+                      onClick={() => goToChapter(1)}
+                      className="inline-flex h-11 cursor-pointer items-center gap-2 bg-ink px-6 font-mono text-xs font-semibold tracking-[0.18em] text-canvas uppercase transition-opacity hover:opacity-85"
                     >
-                      <span>TC 00:00 // PERSONAL DOSSIER</span>
-                      <span>
-                        {SITE_CONFIG.profile.location} // {SITE_CONFIG.osu.modeLabel.toUpperCase()}
+                      <span>EXPLORE CERNIA</span>
+                      <span aria-hidden="true">↓</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-bio-magnetic
+                      onClick={() => goToChapter(2)}
+                      className="inline-flex h-11 cursor-pointer items-center gap-2 border border-white/20 px-6 font-mono text-xs tracking-[0.18em] text-ink uppercase transition-colors hover:border-white/55"
+                    >
+                      <span>OSU! PROFILE</span>
+                    </button>
+                  </div>
+
+                  <p
+                    data-ch-item
+                    className="mt-5 font-mono text-[10px] tracking-[0.25em] text-muted/65 uppercase"
+                  >
+                    SCROLL OR USE ↑ ↓ TO SWITCH CHAPTERS
+                  </p>
+                </div>
+
+                <div className="lg:col-span-5">
+                  <div data-ch-mask>
+                    <MangaShutterFrame
+                      src={SITE_CONFIG.artwork.portrait}
+                      alt="c0mplex featured portrait"
+                      frameLabel={SITE_CONFIG.artwork.frameLabel}
+                      frameMeta={SITE_CONFIG.artwork.frameMeta}
+                      className="mx-auto max-w-xs sm:max-w-sm lg:max-w-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        {/* CHAPTER 1 - 00:15 CERNIA */}
+        <div
+          ref={(el) => {
+            layerRefs.current[1] = el
+          }}
+          aria-hidden={chapterIdx !== 1}
+          className="invisible absolute inset-0 opacity-0 will-change-transform"
+        >
+          <div
+            ref={(el) => {
+              scrollRefs.current[1] = el
+            }}
+            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
+          >
+            <section id="cernia" className="mx-auto my-auto w-full max-w-6xl py-2">
+              <div className="relative mb-6 pb-3">
+                <div
+                  data-ch-item
+                  className="flex items-center justify-between font-mono text-[10px] tracking-[0.26em] text-muted uppercase"
+                >
+                  <span>CHAPTER 02 // TC 00:15</span>
+                  <button
+                    type="button"
+                    onClick={() => goToChapter(2)}
+                    className="cursor-pointer text-ink hover:underline"
+                  >
+                    NEXT: OSU! ↓
+                  </button>
+                </div>
+                <div
+                  data-ch-divider
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                />
+              </div>
+
+              <div data-ch-mask>
+                <CerniaSpotlight />
+              </div>
+            </section>
+          </div>
+        </div>
+
+        {/* CHAPTER 2 - 00:30 OSU! */}
+        <div
+          ref={(el) => {
+            layerRefs.current[2] = el
+          }}
+          aria-hidden={chapterIdx !== 2}
+          className="invisible absolute inset-0 opacity-0 will-change-transform"
+        >
+          <div
+            ref={(el) => {
+              scrollRefs.current[2] = el
+            }}
+            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
+          >
+            <section id="osu" className="mx-auto my-auto w-full max-w-6xl py-2">
+              <div className="relative mb-6 pb-3">
+                <div
+                  data-ch-item
+                  className="flex flex-wrap items-end justify-between gap-4"
+                >
+                  <div>
+                    <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
+                      CHAPTER 03 // TC 00:30
+                    </p>
+                    <h2 className="mt-1.5 font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
+                      osu!standard
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => goToChapter(3)}
+                    className="cursor-pointer font-mono text-[10px] tracking-[0.24em] text-ink uppercase hover:underline"
+                  >
+                    NEXT: ARCHIVE ↓
+                  </button>
+                </div>
+                <div
+                  data-ch-divider
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                />
+              </div>
+
+              <div data-ch-mask>
+                <OsuCard profile={osuProfile} active={chapterIdx === 2} />
+              </div>
+            </section>
+          </div>
+        </div>
+
+        {/* CHAPTER 3 - 00:45 ARCHIVE & LINKS */}
+        <div
+          ref={(el) => {
+            layerRefs.current[3] = el
+          }}
+          aria-hidden={chapterIdx !== 3}
+          className="invisible absolute inset-0 opacity-0 will-change-transform"
+        >
+          <div
+            ref={(el) => {
+              scrollRefs.current[3] = el
+            }}
+            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
+          >
+            <section id="archive" className="mx-auto my-auto w-full max-w-6xl space-y-10 py-2">
+              <div data-ch-item>
+                <div className="relative pb-3">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
+                        CHAPTER 04 // TC 00:45
+                      </p>
+                      <h2 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                        Projects
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => goToChapter(0)}
+                      className="cursor-pointer font-mono text-[10px] tracking-[0.24em] text-muted uppercase hover:text-ink"
+                    >
+                      BACK TO TOP ↑
+                    </button>
+                  </div>
+                  <div
+                    data-ch-divider
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-px bg-white/14"
+                  />
+                </div>
+
+                <div className="mt-5">
+                  <ProjectsSection />
+                </div>
+              </div>
+
+              <div data-ch-item>
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <h2 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                      Links
+                    </h2>
+                    <p className="mt-1 text-sm text-muted">
+                      Find me on Discord or socials below.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-bio-magnetic
+                    onClick={copyDiscordUsername}
+                    className="cursor-pointer border border-white/20 px-4 py-2 font-mono text-[11px] tracking-[0.2em] text-ink uppercase transition-colors hover:border-white/55 hover:bg-ink hover:text-canvas"
+                  >
+                    {copiedDiscord ? 'COPIED' : `COPY HANDLE: @${SITE_CONFIG.discord.username}`}
+                  </button>
+                </div>
+
+                <div className="mt-5 grid grid-cols-1 border-l border-t border-white/12 sm:grid-cols-2 lg:grid-cols-4">
+                  <a
+                    data-gs-stagger
+                    href={SITE_CONFIG.discord.profileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="editorial-glare group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <SocialIcon id="discord" className="h-4 w-4 text-ink" />
+                      <span className="font-mono text-xs text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink">
+                        ↗
                       </span>
                     </div>
-                    <div
-                      data-ch-divider
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-px bg-white/14"
-                    />
-                  </div>
-
-                  <div className="mt-8 grid items-center gap-8 lg:mt-10 lg:grid-cols-12 lg:gap-12">
-                    <div className="lg:col-span-7">
-                      <p
-                        data-ch-item
-                        className="font-mono text-xs tracking-[0.22em] text-muted uppercase"
-                      >
-                        {SITE_CONFIG.profile.role}
-                      </p>
-
-                      <KineticTitle
-                        text={SITE_CONFIG.profile.displayName}
-                        ready={entranceReady}
-                      />
-
-                      <p
-                        data-ch-item
-                        className="mt-4 max-w-xl text-base leading-relaxed text-muted sm:text-lg"
-                      >
-                        {SITE_CONFIG.profile.bio}
-                      </p>
-
-                      <div data-ch-item className="mt-6">
-                        <DiscordRpcCard
-                          lanyard={lanyard}
-                          connected={lanyardConnected}
-                          copied={copiedDiscord}
-                          onCopyHandle={copyDiscordUsername}
-                        />
-                      </div>
-
-                      <div data-ch-item className="mt-7 flex flex-wrap items-center gap-3">
-                        <button
-                          type="button"
-                          data-bio-magnetic
-                          onClick={() => goToChapter(1)}
-                          className="inline-flex h-11 cursor-pointer items-center gap-2 bg-ink px-6 font-mono text-xs font-semibold tracking-[0.18em] text-canvas uppercase transition-opacity hover:opacity-85"
-                        >
-                          <span>EXPLORE CERNIA</span>
-                          <span aria-hidden="true">↓</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-bio-magnetic
-                          onClick={() => goToChapter(2)}
-                          className="inline-flex h-11 cursor-pointer items-center gap-2 border border-white/20 px-6 font-mono text-xs tracking-[0.18em] text-ink uppercase transition-colors hover:border-white/55"
-                        >
-                          <span>OSU! PROFILE</span>
-                        </button>
-                      </div>
-
-                      <p
-                        data-ch-item
-                        className="mt-5 font-mono text-[10px] tracking-[0.25em] text-muted/65 uppercase"
-                      >
-                        SCROLL OR USE ↑ ↓ TO SWITCH CHAPTERS
+                    <div className="mt-7">
+                      <p className="font-display text-lg font-semibold text-ink">Discord</p>
+                      <p className="mt-0.5 font-mono text-xs text-muted">
+                        @{SITE_CONFIG.discord.username}
                       </p>
                     </div>
+                  </a>
 
-                    <div className="lg:col-span-5">
-                      <div data-ch-mask>
-                        <MangaShutterFrame
-                          src={SITE_CONFIG.artwork.portrait}
-                          alt="c0mplex featured portrait"
-                          frameLabel={SITE_CONFIG.artwork.frameLabel}
-                          frameMeta={SITE_CONFIG.artwork.frameMeta}
-                          className="mx-auto max-w-xs sm:max-w-sm lg:max-w-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* ================================================================
-                  CHAPTER 1 - 00:15 CERNIA FEATURE SPREAD
-                 ================================================================ */}
-              {chapterIdx === 1 && (
-                <section id="cernia" className="w-full py-2">
-                  <div className="relative mb-6 pb-3">
-                    <div
-                      data-ch-item
-                      className="flex items-center justify-between font-mono text-[10px] tracking-[0.26em] text-muted uppercase"
-                    >
-                      <span>CHAPTER 02 // TC 00:15</span>
-                      <button
-                        type="button"
-                        onClick={() => goToChapter(2)}
-                        className="cursor-pointer text-ink hover:underline"
-                      >
-                        NEXT: OSU! ↓
-                      </button>
-                    </div>
-                    <div
-                      data-ch-divider
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-px bg-white/14"
-                    />
-                  </div>
-
-                  <div data-ch-mask>
-                    <CerniaSpotlight />
-                  </div>
-                </section>
-              )}
-
-              {/* ================================================================
-                  CHAPTER 2 - 00:30 OSU! TELEMETRY
-                 ================================================================ */}
-              {chapterIdx === 2 && (
-                <section id="osu" className="w-full py-2">
-                  <div className="relative mb-6 pb-3">
-                    <div
-                      data-ch-item
-                      className="flex flex-wrap items-end justify-between gap-4"
-                    >
-                      <div>
-                        <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
-                          CHAPTER 03 // TC 00:30
-                        </p>
-                        <h2 className="mt-1.5 font-display text-4xl font-bold tracking-tight text-ink sm:text-5xl">
-                          osu!standard
-                        </h2>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => goToChapter(3)}
-                        className="cursor-pointer font-mono text-[10px] tracking-[0.24em] text-ink uppercase hover:underline"
-                      >
-                        NEXT: ARCHIVE ↓
-                      </button>
-                    </div>
-                    <div
-                      data-ch-divider
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-px bg-white/14"
-                    />
-                  </div>
-
-                  <div data-ch-mask>
-                    <OsuCard profile={osuProfile} active={chapterIdx === 2} />
-                  </div>
-                </section>
-              )}
-
-              {/* ================================================================
-                  CHAPTER 3 - 00:45 PROJECTS & LINKS
-                 ================================================================ */}
-              {chapterIdx === 3 && (
-                <section id="archive" className="w-full space-y-10 py-2">
-                  <div data-ch-item>
-                    <div className="relative pb-3">
-                      <div className="flex flex-wrap items-end justify-between gap-4">
-                        <div>
-                          <p className="font-mono text-[10px] tracking-[0.28em] text-muted uppercase">
-                            CHAPTER 04 // TC 00:45
-                          </p>
-                          <h2 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                            Projects
-                          </h2>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => goToChapter(0)}
-                          className="cursor-pointer font-mono text-[10px] tracking-[0.24em] text-muted uppercase hover:text-ink"
-                        >
-                          BACK TO TOP ↑
-                        </button>
-                      </div>
-                      <div
-                        data-ch-divider
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-px bg-white/14"
-                      />
-                    </div>
-
-                    <div className="mt-5">
-                      <ProjectsSection />
-                    </div>
-                  </div>
-
-                  <div data-ch-item>
-                    <div className="flex flex-wrap items-end justify-between gap-4">
-                      <div>
-                        <h2 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-                          Links
-                        </h2>
-                        <p className="mt-1 text-sm text-muted">
-                          Find me on Discord or socials below.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        data-bio-magnetic
-                        onClick={copyDiscordUsername}
-                        className="cursor-pointer border border-white/20 px-4 py-2 font-mono text-[11px] tracking-[0.2em] text-ink uppercase transition-colors hover:border-white/55 hover:bg-ink hover:text-canvas"
-                      >
-                        {copiedDiscord ? 'COPIED' : `COPY HANDLE: @${SITE_CONFIG.discord.username}`}
-                      </button>
-                    </div>
-
-                    <div className="mt-5 grid grid-cols-1 border-l border-t border-white/12 sm:grid-cols-2 lg:grid-cols-4">
-                      <a
-                        data-gs-stagger
-                        href={SITE_CONFIG.discord.profileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="editorial-glare group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <SocialIcon id="discord" className="h-4 w-4 text-ink" />
-                          <span className="font-mono text-xs text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink">
-                            ↗
-                          </span>
-                        </div>
-                        <div className="mt-7">
-                          <p className="font-display text-lg font-semibold text-ink">Discord</p>
-                          <p className="mt-0.5 font-mono text-xs text-muted">
-                            @{SITE_CONFIG.discord.username}
-                          </p>
-                        </div>
-                      </a>
-
-                      {SITE_CONFIG.socials.map((item) => (
-                        <a
-                          key={item.id}
-                          data-gs-stagger
-                          href={item.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="editorial-glare group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <SocialIcon id={item.id} className="h-4 w-4 text-ink" />
-                            <span className="font-mono text-xs text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink">
-                              ↗
-                            </span>
-                          </div>
-                          <div className="mt-7">
-                            <p className="font-display text-lg font-semibold text-ink">
-                              {item.label}
-                            </p>
-                            <p className="mt-0.5 truncate font-mono text-xs text-muted">
-                              {item.handle}
-                            </p>
-                          </div>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-
-                  <footer
-                    data-ch-item
-                    className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 font-mono text-[10px] tracking-[0.26em] text-muted uppercase"
-                  >
-                    <span>C0MPLEX.SITE // PERSONAL DOSSIER</span>
+                  {SITE_CONFIG.socials.map((item) => (
                     <a
-                      href={SITE_CONFIG.cernia.webUrl}
+                      key={item.id}
+                      data-gs-stagger
+                      href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="transition-colors hover:text-ink"
+                      className="editorial-glare group flex flex-col justify-between border-b border-r border-white/12 bg-panel p-5 transition-colors hover:bg-panel-2"
                     >
-                      BOT.C0MPLEX.SITE ↗
+                      <div className="flex items-center justify-between">
+                        <SocialIcon id={item.id} className="h-4 w-4 text-ink" />
+                        <span className="font-mono text-xs text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink">
+                          ↗
+                        </span>
+                      </div>
+                      <div className="mt-7">
+                        <p className="font-display text-lg font-semibold text-ink">
+                          {item.label}
+                        </p>
+                        <p className="mt-0.5 truncate font-mono text-xs text-muted">
+                          {item.handle}
+                        </p>
+                      </div>
                     </a>
-                  </footer>
-                </section>
-              )}
-            </main>
+                  ))}
+                </div>
+              </div>
+
+              <footer
+                data-ch-item
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 font-mono text-[10px] tracking-[0.26em] text-muted uppercase"
+              >
+                <span>C0MPLEX.SITE // PERSONAL DOSSIER</span>
+                <a
+                  href={SITE_CONFIG.cernia.webUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="transition-colors hover:text-ink"
+                >
+                  BOT.C0MPLEX.SITE ↗
+                </a>
+              </footer>
+            </section>
           </div>
         </div>
       </div>

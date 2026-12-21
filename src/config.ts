@@ -118,8 +118,39 @@ export const SITE_CONFIG = {
     specs: [
       { label: 'Sources', value: '10 Platforms' },
       { label: 'Formats', value: '19 Formats' },
-      { label: 'Editor', value: 'Trim / Crop / Filters' },
+      { label: 'Editor', value: 'Drag Crop / FX / Snap' },
       { label: 'Privacy', value: '30m Auto-Delete' },
+    ],
+    // Drop your own screenshots into bio-site/public/cernia/ and set `image: '/cernia/...'` anytime
+    gallery: [
+      {
+        id: 'studio',
+        code: '01',
+        title: 'Web Studio',
+        caption: 'Sidebar workspace with live telemetry and quick launch.',
+        image: '',
+      },
+      {
+        id: 'download',
+        code: '02',
+        title: 'Multi-Source Download',
+        caption: 'Live link scanner, 4K video, stories, avatars and albums.',
+        image: '',
+      },
+      {
+        id: 'editor',
+        code: '03',
+        title: 'Drag-to-Crop Editor',
+        caption: 'Interactive 9:16 crop pan, color tone, fade, reverse and frame snap.',
+        image: '',
+      },
+      {
+        id: 'kit',
+        code: '04',
+        title: 'Discord Kit & Suite',
+        caption: 'Animated Emoji, APNG Stickers, Audio Visualizer and EXIF Strip.',
+        image: '',
+      },
     ],
   },
 
