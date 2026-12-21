@@ -6,6 +6,7 @@ import { OsuMark } from './SocialIcons'
 
 interface OsuCardProps {
   profile: OsuLiveProfile
+  active?: boolean
 }
 
 function formatNum(value: number | null, prefix = ''): string {
@@ -34,16 +35,19 @@ function formatPlayTime(seconds: number | null): string {
   return `${hours.toLocaleString('en-US')}h`
 }
 
-export function OsuCard({ profile }: OsuCardProps) {
+export function OsuCard({ profile, active = true }: OsuCardProps) {
   const cardRef = useRef<HTMLDivElement | null>(null)
   const globalRef = useRef<HTMLParagraphElement | null>(null)
   const countryRef = useRef<HTMLParagraphElement | null>(null)
   const ppRef = useRef<HTMLParagraphElement | null>(null)
   const accRef = useRef<HTMLParagraphElement | null>(null)
+  const levelBarRef = useRef<HTMLDivElement | null>(null)
+
+  const levelPct =
+    profile.levelProgress !== null ? Math.max(0, Math.min(100, profile.levelProgress)) : 0
 
   useEffect(() => {
-    const card = cardRef.current
-    if (!card || !canAnimate()) return
+    if (!active || !canAnimate()) return
     const tweens: gsap.core.Tween[] = []
 
     const animateVal = (
@@ -56,13 +60,9 @@ export function OsuCard({ profile }: OsuCardProps) {
       tweens.push(
         gsap.to(obj, {
           v: val,
-          duration: 1.05,
+          duration: 1.0,
+          delay: 0.14,
           ease: 'expo.out',
-          scrollTrigger: {
-            trigger: card,
-            start: 'top 85%',
-            once: true,
-          },
           onUpdate: () => {
             el.textContent = fmt(obj.v)
           },
@@ -75,8 +75,18 @@ export function OsuCard({ profile }: OsuCardProps) {
     animateVal(ppRef.current, profile.pp, (n) => `${Math.round(n).toLocaleString('en-US')} pp`)
     animateVal(accRef.current, profile.accuracy, (n) => `${n.toFixed(2)}%`)
 
+    if (levelBarRef.current) {
+      tweens.push(
+        gsap.fromTo(
+          levelBarRef.current,
+          { scaleX: 0 },
+          { scaleX: 1, duration: 0.9, delay: 0.22, ease: 'expo.out', transformOrigin: 'left center' },
+        ),
+      )
+    }
+
     return () => tweens.forEach((tw) => tw.kill())
-  }, [profile.globalRank, profile.countryRank, profile.pp, profile.accuracy])
+  }, [active, profile.globalRank, profile.countryRank, profile.pp, profile.accuracy, levelPct])
 
   const grades = [
     { label: 'SSH', value: profile.gradeSSH },
@@ -85,9 +95,6 @@ export function OsuCard({ profile }: OsuCardProps) {
     { label: 'S', value: profile.gradeS },
     { label: 'A', value: profile.gradeA },
   ]
-
-  const levelPct =
-    profile.levelProgress !== null ? Math.max(0, Math.min(100, profile.levelProgress)) : 0
 
   return (
     <div ref={cardRef} className="editorial-glare border border-white/12 bg-panel">
@@ -285,9 +292,10 @@ export function OsuCard({ profile }: OsuCardProps) {
                 {profile.levelProgress !== null ? ` (${profile.levelProgress}%)` : ''}
               </span>
             </div>
-            <div className="mt-3 h-1.5 w-full bg-white/10">
+            <div className="mt-3 h-1.5 w-full overflow-hidden bg-white/10">
               <div
-                className="h-full bg-ink transition-[width] duration-700"
+                ref={levelBarRef}
+                className="h-full bg-ink"
                 style={{ width: `${levelPct}%` }}
               />
             </div>

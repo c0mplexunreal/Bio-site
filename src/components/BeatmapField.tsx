@@ -7,22 +7,50 @@ interface HitCircle {
   combo: number
 }
 
+interface ChapterWave {
+  born: number
+  dir: 'down' | 'up'
+}
+
 interface BeatmapFieldProps {
   /** Raises bottom waveform energy when listening to Spotify */
   audioActive?: boolean
+  /** Normalized chapter timeline progress (0..1) */
+  progress?: number
+  /** Increments on every chapter transition to trigger canvas energy surge */
+  pulseSeq?: number
+  /** Travel direction of last chapter transition */
+  pulseDir?: 'down' | 'up'
 }
 
 /**
- * Original interactive background built from c0mplex's osu! + media timeline identity:
- * - Razor-thin architectural timeline rails & millimeter marks coupled to scroll velocity
- * - Subtle monochrome osu! approach-circle reticle following pointer on desktop
+ * Interactive background built from c0mplex's osu! + cinema timeline identity:
+ * - Architectural timeline rails & millimeter marks surging on every chapter transition
+ * - Expanding optical shockwave + waveform energy spike when paging chapters
+ * - Monochrome osu! approach-circle reticle following pointer on desktop
  * - Click anywhere to spawn a crisp 1px monochrome hit-circle + contracting approach ring
- * - Subtle acoustic hairline waveform reacting to scroll momentum and Spotify playback
  */
-export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
+export function BeatmapField({
+  audioActive = false,
+  progress = 0,
+  pulseSeq = 0,
+  pulseDir = 'down',
+}: BeatmapFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const audioActiveRef = useRef(audioActive)
+  const targetProgressRef = useRef(progress)
+  const wavesRef = useRef<ChapterWave[]>([])
+  const surgeRef = useRef(0)
+
   audioActiveRef.current = audioActive
+  targetProgressRef.current = progress
+
+  useEffect(() => {
+    if (pulseSeq <= 0) return
+    surgeRef.current = 1.0
+    wavesRef.current.push({ born: performance.now(), dir: pulseDir })
+    if (wavesRef.current.length > 4) wavesRef.current.shift()
+  }, [pulseSeq, pulseDir])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -49,7 +77,8 @@ export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
     const hits: HitCircle[] = []
     let comboCounter = 1
 
-    let lastScrollY = window.scrollY
+    let smoothProgress = targetProgressRef.current
+    let virtualOffset = smoothProgress * 1800
     let smoothVelocity = 0
     let wavePhase = 0
 
@@ -91,18 +120,22 @@ export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, height)
 
-      // Live damped scroll velocity (positive = scrolling down, negative = scrolling up)
-      const currentY = window.scrollY
-      const rawDelta = currentY - lastScrollY
-      lastScrollY = currentY
-      smoothVelocity += (rawDelta - smoothVelocity) * 0.14
-      const speedMag = Math.min(40, Math.abs(smoothVelocity))
-      wavePhase += 0.022 + smoothVelocity * 0.0045
+      // Smoothly couple timeline rails & waveform to chapter progress + transition surge
+      const prevProg = smoothProgress
+      smoothProgress += (targetProgressRef.current - smoothProgress) * 0.14
+      const progDelta = (smoothProgress - prevProg) * 1800
+      virtualOffset += progDelta
+      smoothVelocity += (progDelta - smoothVelocity) * 0.16
+      surgeRef.current *= 0.93
+      if (surgeRef.current < 0.005) surgeRef.current = 0
 
-      // 1. Subtle architectural left/right cinema frame rails on wide viewports
+      const speedMag = Math.min(48, Math.abs(smoothVelocity) + surgeRef.current * 24)
+      wavePhase += 0.026 + smoothVelocity * 0.006 + surgeRef.current * 0.09
+
+      // 1. Architectural left/right cinema frame rails on wide viewports
       if (width >= 1024) {
         const margin = Math.max(36, Math.min(84, width * 0.055))
-        const railAlpha = 0.045 + Math.min(0.08, speedMag * 0.0025)
+        const railAlpha = 0.05 + Math.min(0.14, speedMag * 0.0035)
         ctx.strokeStyle = `rgba(255, 255, 255, ${railAlpha.toFixed(3)})`
         ctx.lineWidth = 1
         ctx.beginPath()
@@ -112,15 +145,15 @@ export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
         ctx.lineTo(width - margin + 0.5, height)
         ctx.stroke()
 
-        // Vertical timeline graduation ticks scrolling bidirectionally with page momentum
-        const scrollShift = ((currentY * 0.4) % 24 + 24) % 24
-        const tickAlpha = 0.09 + Math.min(0.16, speedMag * 0.005)
+        // Vertical timeline graduation ticks surging smoothly between chapters
+        const scrollShift = ((virtualOffset * 0.5) % 24 + 24) % 24
+        const tickAlpha = 0.1 + Math.min(0.24, speedMag * 0.006)
         ctx.strokeStyle = `rgba(255, 255, 255, ${tickAlpha.toFixed(3)})`
         ctx.beginPath()
         for (let y = -scrollShift; y < height; y += 24) {
           const idx = Math.round((y + scrollShift) / 24)
           const major = idx % 4 === 0
-          const len = major ? 9 + Math.min(4, speedMag * 0.12) : 4
+          const len = major ? 10 + Math.min(7, speedMag * 0.18) : 4
           ctx.moveTo(margin, Math.round(y) + 0.5)
           ctx.lineTo(margin + len, Math.round(y) + 0.5)
           ctx.moveTo(width - margin, Math.round(y) + 0.5)
@@ -128,18 +161,46 @@ export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
         }
         ctx.stroke()
 
-        // Traveling scroll playhead blip on left rail
-        const maxScroll = Math.max(1, document.documentElement.scrollHeight - height)
-        const playheadY = 24 + (currentY / maxScroll) * (height - 96)
-        ctx.fillStyle = 'rgba(244, 244, 246, 0.55)'
-        ctx.fillRect(margin - 1.5, playheadY - 8, 3, 16)
+        // Traveling chapter playhead blip on left rail
+        const playheadY = 28 + Math.max(0, Math.min(1, smoothProgress)) * (height - 104)
+        ctx.fillStyle = `rgba(244, 244, 246, ${(0.55 + surgeRef.current * 0.45).toFixed(2)})`
+        ctx.fillRect(margin - 1.5, playheadY - 10, 3, 20)
       }
 
-      // 2. Subtle acoustic hairline waveform reacting to scroll speed and Spotify
+      // 2. Chapter transition shockwave rings & scan beam
+      for (let i = wavesRef.current.length - 1; i >= 0; i--) {
+        const w = wavesRef.current[i]
+        const age = (now - w.born) / 720
+        if (age >= 1) {
+          wavesRef.current.splice(i, 1)
+          continue
+        }
+        const eased = 1 - Math.pow(1 - age, 3)
+        const alpha = (1 - age) * 0.24
+        const maxR = Math.hypot(width, height) * 0.62
+
+        ctx.save()
+        ctx.strokeStyle = `rgba(244, 244, 246, ${alpha.toFixed(3)})`
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.arc(width * 0.5, height * 0.5, 40 + eased * maxR, 0, Math.PI * 2)
+        ctx.stroke()
+
+        const beamY = w.dir === 'down' ? eased * height : (1 - eased) * height
+        const beamGrad = ctx.createLinearGradient(0, beamY - 28, 0, beamY + 28)
+        beamGrad.addColorStop(0, 'rgba(244,244,246,0)')
+        beamGrad.addColorStop(0.5, `rgba(244,244,246,${(alpha * 0.55).toFixed(3)})`)
+        beamGrad.addColorStop(1, 'rgba(244,244,246,0)')
+        ctx.fillStyle = beamGrad
+        ctx.fillRect(0, beamY - 28, width, 56)
+        ctx.restore()
+      }
+
+      // 3. Acoustic hairline waveform reacting to Spotify and chapter transitions
       const waveY = height - 66
-      const baseAmp = audioActiveRef.current ? 10.5 : 3.8
-      const amp = baseAmp + Math.min(14, speedMag * 0.45)
-      const waveAlpha = (audioActiveRef.current ? 0.14 : 0.055) + Math.min(0.14, speedMag * 0.004)
+      const baseAmp = audioActiveRef.current ? 11 : 4.2
+      const amp = baseAmp + Math.min(24, speedMag * 0.65)
+      const waveAlpha = (audioActiveRef.current ? 0.16 : 0.065) + Math.min(0.22, speedMag * 0.005)
       ctx.strokeStyle = `rgba(255, 255, 255, ${waveAlpha.toFixed(3)})`
       ctx.lineWidth = 1
       ctx.beginPath()
@@ -158,19 +219,19 @@ export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
       }
       ctx.stroke()
 
-      // 3. Restrained monochrome osu! reticle tracking cursor (desktop mouse only)
+      // 4. Restrained monochrome osu! reticle tracking cursor
       if (pointer.active && !reducedMotion) {
         pointer.x += (pointer.tx - pointer.x) * 0.18
         pointer.y += (pointer.ty - pointer.y) * 0.18
 
         ctx.save()
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)'
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)'
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.arc(pointer.x, pointer.y, 18, 0, Math.PI * 2)
         ctx.stroke()
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)'
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)'
         ctx.beginPath()
         ctx.moveTo(pointer.x - 23, pointer.y)
         ctx.lineTo(pointer.x - 16, pointer.y)
@@ -184,7 +245,7 @@ export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
         ctx.restore()
       }
 
-      // 4. Click-spawned monochrome osu! hit-circle + approach ring
+      // 5. Click-spawned monochrome osu! hit-circle + approach ring
       for (let i = hits.length - 1; i >= 0; i--) {
         const h = hits[i]
         const age = (now - h.born) / 680
@@ -194,7 +255,7 @@ export function BeatmapField({ audioActive = false }: BeatmapFieldProps) {
         }
 
         const ease = 1 - Math.pow(1 - age, 3)
-        const alpha = (1 - age) * 0.42
+        const alpha = (1 - age) * 0.45
         const baseR = 16 + ease * 10
 
         ctx.save()
