@@ -1,164 +1,42 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { SITE_CONFIG } from '../config'
 import { canAnimate, gsap } from '../motion'
-
-function SlideArtwork({ id }: { id: string }) {
-  if (id === 'studio') {
-    return (
-      <div className="flex h-full w-full gap-2.5 bg-[#070d17] p-3.5 font-mono text-[9px] text-slate-300">
-        <div className="flex w-16 shrink-0 flex-col justify-between rounded border border-sky-400/20 bg-[#0c1524] p-2">
-          <div className="space-y-1.5">
-            <div className="h-2 w-10 rounded-xs bg-sky-400/70" />
-            <div className="h-1.5 w-full rounded-xs bg-sky-400/25" />
-            <div className="h-1.5 w-9 rounded-xs bg-white/10" />
-            <div className="h-1.5 w-11 rounded-xs bg-white/10" />
-            <div className="h-1.5 w-8 rounded-xs bg-white/10" />
-          </div>
-          <div className="h-1.5 w-10 rounded-xs bg-white/15" />
-        </div>
-        <div className="flex flex-1 flex-col gap-2">
-          <div className="flex-1 rounded border border-sky-400/25 bg-[#0c1524] p-2.5">
-            <div className="flex items-center gap-1.5 text-[8px] text-sky-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span>ONLINE // STUDIO</span>
-            </div>
-            <div className="mt-2 h-2.5 w-3/4 rounded-xs bg-white/85" />
-            <div className="mt-1.5 h-1.5 w-1/2 rounded-xs bg-white/25" />
-            <div className="mt-3 flex gap-1.5">
-              <span className="rounded bg-blue-600 px-2 py-0.5 text-[8px] font-semibold text-white">DOWNLOAD</span>
-              <span className="rounded border border-white/15 px-2 py-0.5 text-[8px] text-slate-300">EDIT</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {['01 DL', '02 EDIT', '03 KIT'].map((label) => (
-              <div
-                key={label}
-                className="rounded border border-white/10 bg-[#0c1524] px-2 py-1.5 text-[8px] text-sky-300"
-              >
-                {label}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (id === 'download') {
-    return (
-      <div className="flex h-full w-full flex-col justify-between bg-[#070d17] p-3.5 font-mono text-[9px]">
-        <div className="flex items-center justify-between rounded border border-sky-400/35 bg-[#0c1524] px-2.5 py-1.5 text-slate-300">
-          <span className="truncate text-[8px] text-sky-300">https://youtu.be/4k-60fps...</span>
-          <span className="rounded bg-sky-400/20 px-1.5 py-0.5 text-[8px] text-sky-300">4K</span>
-        </div>
-
-        <div className="relative my-2 flex flex-1 items-center gap-3 overflow-hidden rounded border border-sky-400/30 bg-[#0c1524] p-2.5">
-          <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded border border-sky-400/40 bg-gradient-to-br from-sky-500/25 via-blue-700/20 to-slate-950">
-            <span className="absolute top-1 left-1 h-2 w-2 border-t border-l border-sky-300" />
-            <span className="absolute right-1 bottom-1 h-2 w-2 border-r border-b border-sky-300" />
-            <span className="absolute inset-0 flex items-center justify-center text-[8px] tracking-widest text-sky-200">
-              SCAN
-            </span>
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="h-2 w-4/5 rounded-xs bg-white/80" />
-            <div className="flex flex-wrap gap-1">
-              <span className="rounded bg-sky-400/20 px-1.5 py-0.5 text-[8px] text-sky-300">2160p</span>
-              <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[8px] text-emerald-300">60 FPS</span>
-              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[8px] text-slate-300">MP4</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-1 text-[8px] text-slate-400">
-          {['YouTube', 'TikTok', 'IG', 'X', 'Spotify', 'Pixiv'].map((p) => (
-            <span key={p} className="rounded border border-white/10 bg-[#0c1524] px-1.5 py-0.5">
-              {p}
-            </span>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  if (id === 'editor') {
-    return (
-      <div className="flex h-full w-full flex-col justify-between bg-[#070d17] p-3.5 font-mono text-[9px]">
-        <div className="flex flex-1 items-center justify-center gap-4 rounded border border-white/10 bg-[#040812] p-2.5">
-          <div className="relative h-24 w-14 overflow-hidden rounded border-2 border-sky-400 bg-gradient-to-b from-sky-400/30 via-indigo-500/20 to-slate-900">
-            <div className="absolute inset-y-0 left-1/3 w-px bg-white/35" />
-            <div className="absolute inset-y-0 left-2/3 w-px bg-white/35" />
-            <div className="absolute inset-x-0 top-1/3 h-px bg-white/35" />
-            <div className="absolute inset-x-0 top-2/3 h-px bg-white/35" />
-            <span className="absolute inset-x-1 bottom-1.5 rounded bg-black/70 py-0.5 text-center text-[7px] font-bold text-white">
-              9:16
-            </span>
-          </div>
-          <div className="space-y-1.5 text-[8px]">
-            <span className="inline-block rounded border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 text-sky-300">
-              DRAG CROP 50/50
-            </span>
-            <div className="flex gap-1">
-              <span className="rounded bg-white/10 px-1.5 py-0.5 text-slate-200">TONE</span>
-              <span className="rounded bg-white/10 px-1.5 py-0.5 text-slate-200">FADE</span>
-              <span className="rounded bg-white/10 px-1.5 py-0.5 text-slate-200">SNAP</span>
-            </div>
-            <div className="text-slate-400">00:02.4 - 00:14.8</div>
-          </div>
-        </div>
-
-        <div className="mt-2 space-y-1">
-          <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/10">
-            <div className="absolute inset-y-0 left-[18%] w-[56%] rounded-full bg-sky-400/80" />
-            <div className="absolute inset-y-0 left-[44%] w-0.5 bg-white" />
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="grid h-full w-full grid-cols-2 grid-rows-2 gap-2 bg-[#070d17] p-3.5 font-mono text-[9px]">
-      <div className="flex flex-col justify-between rounded border border-sky-400/25 bg-[#0c1524] p-2.5">
-        <span className="text-sky-300">EMOJI</span>
-        <span className="text-[8px] text-slate-400">128px · &lt;=256 KB</span>
-      </div>
-      <div className="flex flex-col justify-between rounded border border-emerald-400/25 bg-[#0c1524] p-2.5">
-        <span className="text-emerald-300">STICKER APNG</span>
-        <span className="text-[8px] text-slate-400">320px · &lt;=512 KB</span>
-      </div>
-      <div className="flex flex-col justify-between rounded border border-amber-400/25 bg-[#0c1524] p-2.5">
-        <span className="text-amber-300">VISUALIZER</span>
-        <span className="text-[8px] text-slate-400">Wave / Bars MP4</span>
-      </div>
-      <div className="flex flex-col justify-between rounded border border-white/15 bg-[#0c1524] p-2.5">
-        <span className="text-white">IMAGE TOOLS</span>
-        <span className="text-[8px] text-slate-400">EXIF · Collage</span>
-      </div>
-    </div>
-  )
-}
 
 export function CerniaSpotlight() {
   const { cernia } = SITE_CONFIG
   const slides = cernia.gallery
   const [activeIdx, setActiveIdx] = useState(0)
   const [paused, setPaused] = useState(false)
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   const slideStageRef = useRef<HTMLDivElement | null>(null)
   const barRef = useRef<HTMLDivElement | null>(null)
+  const lightboxRef = useRef<HTMLDivElement | null>(null)
   const dirRef = useRef(1)
 
-  const goSlide = (nextIdx: number) => {
-    const wrapped = (nextIdx + slides.length) % slides.length
-    if (wrapped === activeIdx) return
-    dirRef.current = nextIdx > activeIdx ? 1 : -1
-    setActiveIdx(wrapped)
-  }
+  const goSlide = useCallback(
+    (nextIdx: number) => {
+      setActiveIdx((prev) => {
+        const wrapped = (nextIdx + slides.length) % slides.length
+        if (wrapped === prev) return prev
+        dirRef.current = nextIdx > prev ? 1 : -1
+        return wrapped
+      })
+    },
+    [slides.length],
+  )
 
-  // Smooth GSAP slide & progress bar auto-advance (pauses cleanly on hover)
+  const stepSlide = useCallback(
+    (delta: number) => {
+      dirRef.current = delta >= 0 ? 1 : -1
+      setActiveIdx((prev) => (prev + delta + slides.length) % slides.length)
+    },
+    [slides.length],
+  )
+
+  // Auto-advance progress bar (pauses cleanly on hover or while inspecting in Lightbox)
   useEffect(() => {
-    if (paused || slides.length <= 1) return
+    if (paused || lightboxOpen || slides.length <= 1) return
     const bar = barRef.current
     if (bar && canAnimate()) {
       const tw = gsap.fromTo(
@@ -166,7 +44,7 @@ export function CerniaSpotlight() {
         { scaleX: 0 },
         {
           scaleX: 1,
-          duration: 4.5,
+          duration: 5.2,
           ease: 'none',
           transformOrigin: 'left center',
           onComplete: () => {
@@ -182,10 +60,11 @@ export function CerniaSpotlight() {
     const timer = window.setTimeout(() => {
       dirRef.current = 1
       setActiveIdx((i) => (i + 1) % slides.length)
-    }, 4500)
+    }, 5200)
     return () => window.clearTimeout(timer)
-  }, [activeIdx, paused, slides.length])
+  }, [activeIdx, paused, lightboxOpen, slides.length])
 
+  // Directional editorial wipe + subtle scale reveal on slide change
   useLayoutEffect(() => {
     const el = slideStageRef.current
     if (!el || !canAnimate()) return
@@ -194,15 +73,17 @@ export function CerniaSpotlight() {
       gsap.fromTo(
         el,
         {
-          opacity: 0,
-          x: sign * 28,
-          clipPath: sign > 0 ? 'inset(0 0 0 12%)' : 'inset(0 12% 0 0)',
+          opacity: 0.35,
+          scale: 1.035,
+          x: sign * 18,
+          clipPath: sign > 0 ? 'inset(0 0 0 10%)' : 'inset(0 10% 0 0)',
         },
         {
           opacity: 1,
+          scale: 1,
           x: 0,
           clipPath: 'inset(0 0 0 0%)',
-          duration: 0.48,
+          duration: 0.54,
           ease: 'expo.out',
           clearProps: 'clipPath,transform',
         },
@@ -211,8 +92,54 @@ export function CerniaSpotlight() {
     return () => ctx.revert()
   }, [activeIdx])
 
+  // Lightbox entrance & keyboard/wheel isolation so bio chapter deck stays locked while inspecting
+  useEffect(() => {
+    if (!lightboxOpen) return
+
+    const onKeyCapture = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setLightboxOpen(false)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        stepSlide(1)
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        stepSlide(-1)
+      }
+    }
+
+    const onWheelCapture = (e: WheelEvent) => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+
+    window.addEventListener('keydown', onKeyCapture, true)
+    window.addEventListener('wheel', onWheelCapture, { capture: true, passive: false })
+    return () => {
+      window.removeEventListener('keydown', onKeyCapture, true)
+      window.removeEventListener('wheel', onWheelCapture, true)
+    }
+  }, [lightboxOpen, stepSlide])
+
+  useLayoutEffect(() => {
+    if (!lightboxOpen || !canAnimate()) return
+    const el = lightboxRef.current
+    if (!el) return
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { opacity: 0, scale: 0.96, y: 12 },
+        { opacity: 1, scale: 1, y: 0, duration: 0.36, ease: 'expo.out', clearProps: 'transform' },
+      )
+    }, el)
+    return () => ctx.revert()
+  }, [lightboxOpen])
+
   const current = slides[activeIdx]
-  const hasRealImg = Boolean(current.image) && !failedImages[current.id]
 
   return (
     <div className="editorial-glare border border-white/12 bg-panel">
@@ -227,20 +154,21 @@ export function CerniaSpotlight() {
 
       {/* 12-Column Editorial Spread */}
       <div className="grid lg:grid-cols-12">
-        {/* Left 6 Cols: Identity, Description, Specs & Actions */}
-        <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6 lg:border-r lg:border-white/10">
+        {/* Left 5 Cols: Identity, Description, Specs & Actions */}
+        <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-5 lg:border-r lg:border-white/10">
           <div>
-            <div className="group/logo flex items-center gap-4">
+            <div className="group/logo flex items-center gap-3.5">
               <div className="relative shrink-0">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -inset-2 rounded-2xl bg-sky-400/15 opacity-0 blur-xl transition-opacity duration-500 group-hover/logo:opacity-100"
                 />
-                <div className="relative h-16 w-16 rounded-2xl bg-gradient-to-b from-white/25 via-white/10 to-white/[0.03] p-[3px] shadow-[0_12px_28px_-10px_rgba(0,0,0,0.9)]">
+                <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-b from-white/25 via-white/10 to-white/[0.03] p-[3px] shadow-[0_12px_28px_-10px_rgba(0,0,0,0.9)]">
                   <div className="relative h-full w-full overflow-hidden rounded-[13px] bg-[#0a0c12]">
                     <img
                       src={cernia.logoPath}
                       alt={cernia.name}
+                      loading="eager"
                       className="h-full w-full object-cover grayscale contrast-[1.08] transition-all duration-500 ease-out group-hover/logo:scale-105 group-hover/logo:grayscale-0"
                     />
                     <div
@@ -252,30 +180,30 @@ export function CerniaSpotlight() {
               </div>
 
               <div>
-                <h2 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-5xl">
+                <h2 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
                   {cernia.name}
                 </h2>
-                <p className="mt-1 font-mono text-[11px] tracking-[0.14em] text-muted uppercase">
+                <p className="mt-0.5 font-mono text-[10px] tracking-[0.14em] text-muted uppercase">
                   {cernia.tagline}
                 </p>
               </div>
             </div>
 
-            <p className="mt-5 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
+            <p className="mt-4 text-sm leading-relaxed text-muted">
               {cernia.description}
             </p>
 
             {/* 2x2 Spec Grid */}
-            <div className="mt-6 grid grid-cols-2 border-l border-t border-white/10">
+            <div className="mt-4 grid grid-cols-2 border-l border-t border-white/10">
               {cernia.specs.map((spec) => (
                 <div
                   key={spec.label}
-                  className="border-b border-r border-white/10 bg-canvas/40 px-4 py-3"
+                  className="border-b border-r border-white/10 bg-canvas/40 px-3 py-2.5"
                 >
-                  <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
+                  <p className="font-mono text-[9px] tracking-[0.22em] text-muted uppercase">
                     {spec.label}
                   </p>
-                  <p className="mt-1 font-mono text-xs font-medium text-ink sm:text-sm">
+                  <p className="mt-0.5 font-mono text-xs font-medium text-ink">
                     {spec.value}
                   </p>
                 </div>
@@ -283,13 +211,13 @@ export function CerniaSpotlight() {
             </div>
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <a
               data-bio-magnetic
               href={cernia.webUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-11 items-center gap-2 bg-ink px-6 font-mono text-xs font-semibold tracking-[0.18em] text-canvas uppercase transition-opacity hover:opacity-85"
+              className="inline-flex h-10 items-center gap-2 bg-ink px-5 font-mono text-xs font-semibold tracking-[0.18em] text-canvas uppercase transition-opacity hover:opacity-85"
             >
               <span>OPEN STUDIO</span>
               <span aria-hidden="true">↗</span>
@@ -299,7 +227,7 @@ export function CerniaSpotlight() {
               href={cernia.supportServerUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-11 items-center gap-2 border border-white/20 px-5 font-mono text-xs tracking-[0.18em] text-ink uppercase transition-colors hover:border-white/55"
+              className="inline-flex h-10 items-center gap-2 border border-white/20 px-4 font-mono text-xs tracking-[0.18em] text-ink uppercase transition-colors hover:border-white/55"
             >
               <span>SUPPORT</span>
               <span aria-hidden="true">↗</span>
@@ -307,72 +235,139 @@ export function CerniaSpotlight() {
           </div>
         </div>
 
-        {/* Right 6 Cols: Interactive Cernia Album Showcase */}
+        {/* Right 7 Cols: High-Craft Real-Screenshot Album Showcase */}
         <div
           onPointerEnter={() => setPaused(true)}
           onPointerLeave={() => setPaused(false)}
-          className="flex flex-col justify-between border-t border-white/10 bg-canvas/55 p-6 sm:p-8 lg:col-span-6 lg:border-t-0"
+          className="flex flex-col justify-between border-t border-white/10 bg-canvas/60 p-4 sm:p-5 lg:col-span-7 lg:border-t-0"
         >
-          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.24em] text-muted uppercase">
-            <span>
-              SHOWCASE // {current.code} / 0{slides.length}
+          {/* Showcase Header Controls */}
+          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
+            <span className="flex items-center gap-2">
+              <span>ALBUM // {current.code} / 0{slides.length}</span>
+              <span className="hidden text-white/25 sm:inline">-</span>
+              <span className="hidden text-ink/80 sm:inline">{paused ? 'PAUSED' : 'AUTO'}</span>
             </span>
+
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => goSlide(activeIdx - 1)}
+                onClick={() => setLightboxOpen(true)}
+                aria-label="Inspect full screenshot"
+                className="flex h-6 cursor-pointer items-center gap-1.5 border border-white/15 bg-panel px-2 text-[9px] tracking-[0.16em] text-muted transition-colors hover:border-white/50 hover:text-ink"
+              >
+                <svg className="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M6 2H2v4M10 2h4v4M6 14H2v-4M10 14h4v-4" />
+                </svg>
+                <span className="hidden sm:inline">ZOOM</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => stepSlide(-1)}
                 aria-label="Previous showcase slide"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center border border-white/15 bg-panel text-ink transition-colors hover:border-white/50 hover:bg-ink hover:text-canvas"
+                className="flex h-6 w-6 cursor-pointer items-center justify-center border border-white/15 bg-panel text-ink transition-colors hover:border-white/50 hover:bg-ink hover:text-canvas"
               >
                 &lt;
               </button>
               <button
                 type="button"
-                onClick={() => goSlide(activeIdx + 1)}
+                onClick={() => stepSlide(1)}
                 aria-label="Next showcase slide"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center border border-white/15 bg-panel text-ink transition-colors hover:border-white/50 hover:bg-ink hover:text-canvas"
+                className="flex h-6 w-6 cursor-pointer items-center justify-center border border-white/15 bg-panel text-ink transition-colors hover:border-white/50 hover:bg-ink hover:text-canvas"
               >
                 &gt;
               </button>
             </div>
           </div>
 
-          {/* Showcase Frame Viewport */}
-          <div className="group/album relative mt-4 overflow-hidden border border-white/12 bg-panel">
-            <div ref={slideStageRef} className="aspect-[16/10] w-full overflow-hidden">
-              {hasRealImg ? (
-                <img
-                  src={current.image}
-                  alt={current.title}
-                  onError={() =>
-                    setFailedImages((prev) => ({ ...prev, [current.id]: true }))
-                  }
-                  className="h-full w-full object-cover grayscale transition-all duration-500 ease-out group-hover/album:scale-[1.03] group-hover/album:grayscale-0"
-                />
-              ) : (
-                <div className="h-full w-full grayscale transition-all duration-500 ease-out group-hover/album:grayscale-0">
-                  <SlideArtwork id={current.id} />
-                </div>
-              )}
+          {/* Browser-Framed High-Res Screenshot Viewport */}
+          <div className="group/album relative mt-2.5 overflow-hidden border border-white/15 bg-[#060a12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.95)]">
+            {/* Minimalist Cinema Browser Chrome */}
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#0b111d] px-3 py-1.5">
+              <div className="flex items-center gap-1.5" aria-hidden="true">
+                <span className="h-2 w-2 rounded-full bg-white/20 transition-colors duration-500 group-hover/album:bg-rose-400/80" />
+                <span className="h-2 w-2 rounded-full bg-white/20 transition-colors duration-500 group-hover/album:bg-amber-300/80" />
+                <span className="h-2 w-2 rounded-full bg-white/20 transition-colors duration-500 group-hover/album:bg-emerald-400/80" />
+              </div>
+
+              <div className="flex min-w-0 items-center gap-1.5 rounded-sm border border-white/8 bg-black/45 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.06em] text-muted">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/90" />
+                <span className="truncate">{current.route}</span>
+              </div>
+
+              <span className="hidden font-mono text-[9px] tracking-[0.2em] text-muted/75 uppercase sm:inline">
+                HOVER COLOR
+              </span>
             </div>
 
-            {/* Auto-advance progress hairline */}
+            {/* Interactive Screenshot Stage */}
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              aria-label={`Inspect ${current.title} screenshot in fullscreen`}
+              className="relative block aspect-[16/10] max-h-[340px] w-full cursor-zoom-in overflow-hidden bg-[#060a12] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+            >
+              <div ref={slideStageRef} className="h-full w-full">
+                <img
+                  src={current.image}
+                  alt={`Cernia - ${current.title}`}
+                  loading="eager"
+                  decoding="async"
+                  className="h-full w-full object-cover object-top grayscale-[80%] contrast-[1.06] transition-all duration-700 ease-out group-hover/album:scale-[1.02] group-hover/album:grayscale-0 group-hover/album:contrast-100"
+                />
+              </div>
+
+              {/* Subtle bottom vignette + inspect cue */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-80 transition-opacity duration-500 group-hover/album:opacity-100"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 bottom-2 inline-flex items-center gap-1.5 border border-white/20 bg-black/75 px-2 py-0.5 font-mono text-[9px] tracking-[0.18em] text-ink uppercase opacity-0 backdrop-blur-sm transition-all duration-300 group-hover/album:opacity-100"
+              >
+                CLICK TO EXPAND
+              </span>
+            </button>
+
+            {/* Auto-Advance Progress Hairline */}
             <div aria-hidden="true" className="h-[2px] w-full bg-white/10">
               <div ref={barRef} className="h-full w-full origin-left bg-ink" />
             </div>
           </div>
 
-          {/* Caption + Slide Selector Strip */}
-          <div className="mt-4 space-y-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <h3 className="font-display text-base font-bold text-ink">{current.title}</h3>
-              <span className="font-mono text-[10px] tracking-[0.18em] text-muted uppercase">
-                {paused ? 'PAUSED' : 'AUTO'}
-              </span>
+          {/* Caption, Feature Pills & Cinematic Filmstrip */}
+          <div className="mt-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-display text-sm font-bold tracking-tight text-ink sm:text-base">
+                  {current.title}
+                </h3>
+                <div className="hidden flex-wrap gap-1 sm:flex">
+                  {current.highlights.map((tag) => (
+                    <span
+                      key={tag}
+                      className="border border-white/12 bg-panel px-1.5 py-0.5 font-mono text-[9px] tracking-[0.04em] text-ink/80"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <a
+                href={current.liveUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-[10px] tracking-[0.18em] text-muted uppercase transition-colors hover:text-ink"
+              >
+                OPEN ROUTE ↗
+              </a>
             </div>
-            <p className="text-xs leading-relaxed text-muted">{current.caption}</p>
 
-            <div className="grid grid-cols-4 gap-1.5 pt-1">
+            <p className="text-xs leading-snug text-muted">{current.caption}</p>
+
+            {/* Visual Miniature Screenshot Filmstrip */}
+            <div className="grid grid-cols-4 gap-2">
               {slides.map((s, idx) => {
                 const active = idx === activeIdx
                 return (
@@ -380,14 +375,38 @@ export function CerniaSpotlight() {
                     key={s.id}
                     type="button"
                     onClick={() => goSlide(idx)}
-                    className={`cursor-pointer border px-2 py-1.5 text-left font-mono text-[10px] transition-colors ${
+                    aria-label={`View ${s.title}`}
+                    className={`group/thumb relative aspect-[16/10] cursor-pointer overflow-hidden border text-left transition-all duration-300 ${
                       active
-                        ? 'border-white/55 bg-ink font-semibold text-canvas'
-                        : 'border-white/12 bg-panel text-muted hover:border-white/35 hover:text-ink'
+                        ? 'border-white/80 bg-panel ring-1 ring-white/25'
+                        : 'border-white/12 bg-panel/60 opacity-65 hover:border-white/40 hover:opacity-100'
                     }`}
                   >
-                    <span className="block">{s.code}</span>
-                    <span className="mt-0.5 block truncate text-[9px] opacity-80">{s.title}</span>
+                    <img
+                      src={s.image}
+                      alt={s.title}
+                      loading="eager"
+                      decoding="async"
+                      className={`h-full w-full object-cover object-top transition-all duration-500 ease-out ${
+                        active
+                          ? 'scale-[1.02] grayscale-0'
+                          : 'grayscale group-hover/thumb:scale-[1.04] group-hover/thumb:grayscale-0'
+                      }`}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-black/90 via-black/55 to-transparent"
+                    />
+                    <span
+                      className={`absolute top-1 left-1 px-1 py-0.5 font-mono text-[8px] font-semibold leading-none ${
+                        active ? 'bg-ink text-canvas' : 'bg-black/75 text-white/80'
+                      }`}
+                    >
+                      {s.code}
+                    </span>
+                    <span className="absolute inset-x-1.5 bottom-1 truncate font-mono text-[8px] tracking-[0.04em] text-white/95">
+                      {s.title}
+                    </span>
                   </button>
                 )
               })}
@@ -398,6 +417,99 @@ export function CerniaSpotlight() {
 
       {/* Bottom Ruler Ticks */}
       <div aria-hidden="true" className="ruler-ticks-x h-2 w-full border-t border-white/10 opacity-65" />
+
+      {/* Fullscreen Lightbox Portal */}
+      {lightboxOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Cernia Showcase - ${current.title}`}
+            onClick={() => setLightboxOpen(false)}
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/88 p-4 backdrop-blur-md sm:p-8"
+          >
+            <div
+              ref={lightboxRef}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden border border-white/20 bg-[#070b13] shadow-[0_32px_100px_rgba(0,0,0,0.95)]"
+            >
+              {/* Lightbox Chrome Bar */}
+              <div className="flex items-center justify-between gap-3 border-b border-white/12 bg-[#0b111d] px-4 py-2.5 font-mono text-[10px] tracking-[0.2em] uppercase">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="text-ink">
+                    {current.code} / 0{slides.length}
+                  </span>
+                  <span className="text-white/25">-</span>
+                  <span className="truncate text-muted">{current.route}</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <a
+                    href={current.liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hidden border border-white/20 px-2.5 py-1 text-ink transition-colors hover:border-white/60 sm:inline-flex"
+                  >
+                    OPEN LIVE ↗
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => stepSlide(-1)}
+                    aria-label="Previous slide"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center border border-white/15 bg-panel text-ink transition-colors hover:bg-ink hover:text-canvas"
+                  >
+                    &lt;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepSlide(1)}
+                    aria-label="Next slide"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center border border-white/15 bg-panel text-ink transition-colors hover:bg-ink hover:text-canvas"
+                  >
+                    &gt;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(false)}
+                    aria-label="Close fullscreen preview"
+                    className="flex h-7 cursor-pointer items-center justify-center border border-white/25 bg-ink px-2.5 font-semibold text-canvas transition-opacity hover:opacity-85"
+                  >
+                    ESC
+                  </button>
+                </div>
+              </div>
+
+              {/* Full-Color High-DPI Image */}
+              <div className="relative flex-1 overflow-auto bg-[#060a12]">
+                <img
+                  src={current.image}
+                  alt={`Cernia - ${current.title}`}
+                  className="block h-auto w-full object-contain"
+                />
+              </div>
+
+              {/* Lightbox Footer Caption */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/12 bg-[#0b111d] px-4 py-3">
+                <div>
+                  <p className="font-display text-sm font-bold text-ink">{current.title}</p>
+                  <p className="mt-0.5 text-xs text-muted">{current.caption}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {current.highlights.map((tag) => (
+                    <span
+                      key={tag}
+                      className="border border-white/15 bg-black/40 px-2 py-0.5 font-mono text-[10px] text-ink/90"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
