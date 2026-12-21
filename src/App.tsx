@@ -2,12 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { SITE_CONFIG } from './config'
 import { useLanyard, type DiscordStatus } from './hooks/useLanyard'
 import { useOsuStats } from './hooks/useOsuStats'
+import { useSiteAudio } from './hooks/useSiteAudio'
 import { bindEditorialGlare, bindMagnetic, canAnimate, gsap } from './motion'
 import { IntroCurtain } from './components/IntroCurtain'
 import { KineticTitle } from './components/KineticTitle'
 import { DnaWebGLScene } from './components/DnaWebGLScene'
 import { BeatmapField } from './components/BeatmapField'
 import { OsuCursor } from './components/OsuCursor'
+import { MusicDock } from './components/MusicDock'
 import { MangaShutterFrame } from './components/MangaShutterFrame'
 import { DiscordRpcCard } from './components/DiscordRpcCard'
 import { TimecodeScrubber } from './components/TimecodeScrubber'
@@ -45,6 +47,7 @@ export default function App() {
 
   const { data: lanyard, connected: lanyardConnected } = useLanyard(SITE_CONFIG.discord.userId)
   const { profile: osuProfile } = useOsuStats()
+  const siteAudio = useSiteAudio(SITE_CONFIG.music.audioUrl, SITE_CONFIG.music.defaultVolume)
 
   const copyDiscordUsername = async () => {
     try {
@@ -401,22 +404,27 @@ export default function App() {
       {/* Custom osu! White Glow Cursor with Smooth Trail (Desktop Only) */}
       <OsuCursor />
 
+      {/* Floating Soundtrack Invite & Top-Right Mini Audio Dock */}
+      <MusicDock audio={siteAudio} ready={entranceReady} chapterIdx={chapterIdx} />
+
       {/* WebGL Bioluminescent 3D Particle DNA + UnrealBloom Scene */}
       <DnaWebGLScene
         chapterIdx={chapterIdx}
         progress={scrubberProgress}
         pulseSeq={pulseSeq}
         pulseDir={transitionDir}
-        audioActive={Boolean(lanyard?.listening_to_spotify)}
+        audioActive={Boolean(lanyard?.listening_to_spotify) || siteAudio.playing}
+        audioReactiveRef={siteAudio.reactiveRef}
       />
 
       {/* Architectural Cinema Timeline Rails & Waveform Overlay */}
       <BeatmapField
         chapterIdx={chapterIdx}
-        audioActive={Boolean(lanyard?.listening_to_spotify)}
+        audioActive={Boolean(lanyard?.listening_to_spotify) || siteAudio.playing}
         progress={scrubberProgress}
         pulseSeq={pulseSeq}
         pulseDir={transitionDir}
+        audioReactiveRef={siteAudio.reactiveRef}
       />
 
       {/* Giant Ghost Timecode Stamp Flashing Briefly on Chapter Transition */}
@@ -480,7 +488,7 @@ export default function App() {
             ref={(el) => {
               scrollRefs.current[0] = el
             }}
-            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
+            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 pt-16 pb-6 sm:px-8 sm:pt-16 sm:pb-8"
           >
             <section id="intro" className="mx-auto my-auto w-full max-w-6xl py-2">
               <div className="relative pb-3">
@@ -586,7 +594,7 @@ export default function App() {
             ref={(el) => {
               scrollRefs.current[1] = el
             }}
-            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
+            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 pt-16 pb-6 sm:px-8 sm:pt-16 sm:pb-8"
           >
             <section id="cernia" className="mx-auto my-auto w-full max-w-6xl py-2">
               <div className="relative mb-6 pb-3">
@@ -629,7 +637,7 @@ export default function App() {
             ref={(el) => {
               scrollRefs.current[2] = el
             }}
-            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
+            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 pt-16 pb-6 sm:px-8 sm:pt-16 sm:pb-8"
           >
             <section id="osu" className="mx-auto my-auto w-full max-w-6xl py-2">
               <div className="relative mb-6 pb-3">
@@ -679,7 +687,7 @@ export default function App() {
             ref={(el) => {
               scrollRefs.current[3] = el
             }}
-            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-6 sm:px-8 sm:py-8"
+            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 pt-16 pb-6 sm:px-8 sm:pt-16 sm:pb-8"
           >
             <section id="archive" className="mx-auto my-auto w-full max-w-6xl space-y-10 py-2">
               <div data-ch-item>

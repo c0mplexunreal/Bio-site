@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MutableRefObject } from 'react'
+import type { AudioReactiveFrame } from '../hooks/useSiteAudio'
 
 interface ChapterBeam {
   born: number
@@ -16,6 +17,8 @@ interface BeatmapFieldProps {
   pulseSeq?: number
   /** Travel direction of last chapter transition */
   pulseDir?: 'down' | 'up'
+  /** Real-time Web Audio Analyser ref for live spectrum waveform */
+  audioReactiveRef?: MutableRefObject<AudioReactiveFrame>
 }
 
 const CHAPTER_BEAM_RGB: Array<[number, number, number]> = [
@@ -37,6 +40,7 @@ export function BeatmapField({
   progress = 0,
   pulseSeq = 0,
   pulseDir = 'down',
+  audioReactiveRef,
 }: BeatmapFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const chapterRef = useRef(chapterIdx)
@@ -137,8 +141,10 @@ export function BeatmapField({
         ctx.stroke()
 
         const playheadY = 28 + Math.max(0, Math.min(1, smoothProgress)) * (height - 104)
-        ctx.fillStyle = `rgba(${rgb}, ${(0.65 + surgeRef.current * 0.35).toFixed(2)})`
-        ctx.fillRect(margin - 1.5, playheadY - 10, 3, 20)
+        const liveBass = audioReactiveRef?.current?.bass ?? 0
+        const phHalf = 10 + liveBass * 14
+        ctx.fillStyle = `rgba(${rgb}, ${Math.min(1, 0.65 + surgeRef.current * 0.35 + liveBass * 0.35).toFixed(2)})`
+        ctx.fillRect(margin - 1.5, playheadY - phHalf, 3, phHalf * 2)
       }
 
       // 2. Chapter transition horizontal scan beam
@@ -160,23 +166,39 @@ export function BeatmapField({
         ctx.fillRect(0, beamY - 28, width, 56)
       }
 
-      // 3. Acoustic hairline waveform reacting to Spotify and chapter transitions
+      // 3. Acoustic hairline waveform reacting live to Web Audio FFT bins, Spotify and chapter transitions
+      const live = audioReactiveRef?.current
+      const liveLevel = live ? live.level : 0
+      const liveBass = live ? live.bass : 0
       const waveY = height - 66
       const baseAmp = audioActiveRef.current ? 11 : 4.2
-      const amp = baseAmp + Math.min(24, speedMag * 0.65)
-      const waveAlpha = (audioActiveRef.current ? 0.18 : 0.07) + Math.min(0.22, speedMag * 0.005)
+      const amp = baseAmp + Math.min(24, speedMag * 0.65) + liveBass * 18
+      const waveAlpha = Math.min(
+        0.58,
+        (audioActiveRef.current ? 0.18 : 0.075) + Math.min(0.22, speedMag * 0.005) + liveLevel * 0.36,
+      )
       ctx.strokeStyle = `rgba(${rgb}, ${waveAlpha.toFixed(3)})`
-      ctx.lineWidth = 1
+      ctx.lineWidth = 1 + liveBass * 0.9
       ctx.beginPath()
       const step = Math.max(8, Math.floor(width / 110))
       for (let x = 0; x <= width; x += step) {
         const nx = x / Math.max(width, 1)
         const envelope = Math.sin(nx * Math.PI)
+        // Symmetric mirror index from center so bass punches strongest in center & highs shimmer at edges
+        const centerDist = Math.abs(nx - 0.5) * 2
+        let fftOffset = 0
+        if (live && liveLevel > 0.01) {
+          const binIdx = Math.min(48, Math.floor(centerDist * 42))
+          const binNorm = live.bins[binIdx] / 255
+          const signWave = Math.sin(nx * 28 - wavePhase * 1.45)
+          fftOffset = binNorm * signWave * 30 * envelope
+        }
         const yOff =
           (Math.sin(nx * 18 - wavePhase) * 0.62 +
             Math.cos(nx * 31 + wavePhase * 0.72) * 0.38) *
-          amp *
-          envelope
+            amp *
+            envelope +
+          fftOffset
         const py = waveY + yOff
         if (x === 0) ctx.moveTo(x, py)
         else ctx.lineTo(x, py)

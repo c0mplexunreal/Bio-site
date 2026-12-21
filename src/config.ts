@@ -71,6 +71,14 @@ export const SITE_CONFIG = {
     frameMeta: 'HOVER FOR COLOR',
   },
 
+  music: {
+    title: 'down (Original Full Ver.)',
+    artist: 'ra_raxo3',
+    audioUrl: '/audio/theme.mp3',
+    coverUrl: '/audio/cover.webp',
+    defaultVolume: 0.45,
+  },
+
   discord: {
     userId: '880694639227699290',
     username: 'c0mplexisreal',

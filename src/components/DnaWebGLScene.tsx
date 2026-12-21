@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MutableRefObject } from 'react'
 import * as THREE from 'three'
+import type { AudioReactiveFrame } from '../hooks/useSiteAudio'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
@@ -16,6 +17,8 @@ interface DnaWebGLSceneProps {
   pulseDir: 'down' | 'up'
   /** Raises bioluminescent breathing when listening to Spotify */
   audioActive: boolean
+  /** Real-time Web Audio Analyser ref for live bass/kick reactivity */
+  audioReactiveRef?: MutableRefObject<AudioReactiveFrame>
 }
 
 interface CameraPreset {
@@ -74,6 +77,7 @@ const DNA_VERTEX_SHADER = /* glsl */ `
   uniform float uSpin;
   uniform float uSurge;
   uniform float uAudio;
+  uniform float uBass;
   uniform float uPixelRatio;
   uniform vec2 uPointer;
   uniform float uPulseOrigin;
@@ -119,7 +123,7 @@ const DNA_VERTEX_SHADER = /* glsl */ `
       carrierY += -uPointer.y * 0.62 * ptrProx;
 
       float baseRadius = (1.72 + 0.28 * sin(u * PI))
-                       * (1.0 + uSurge * 0.22 + pulseBoost * 0.24 + uAudio * 0.09 * sin(u * 18.0 - uTime * 3.8));
+                       * (1.0 + uSurge * 0.22 + uBass * 0.42 + pulseBoost * 0.24 + uAudio * 0.11 * sin(u * 18.0 - uTime * 3.8));
       float theta = u * PI * 6.0 + uSpin;
 
       if (kind < 1.5) {
@@ -131,7 +135,7 @@ const DNA_VERTEX_SHADER = /* glsl */ `
         );
 
         float orbitA = aSeed.z * PI * 2.0 + uTime * (0.55 + aSeed.x * 0.45);
-        float tubeR = jitter * (1.0 + uSurge * 0.45 + pulseBoost * 0.6);
+        float tubeR = jitter * (1.0 + uSurge * 0.45 + uBass * 0.85 + pulseBoost * 0.6);
         vec3 radial = vec3(
           cos(orbitA) * tubeR * 0.55,
           sin(orbitA) * tubeR,
@@ -143,7 +147,7 @@ const DNA_VERTEX_SHADER = /* glsl */ `
         vec3 posB = vec3(x, carrierY + sin(theta + PI) * baseRadius, carrierZ + cos(theta + PI) * baseRadius);
         float bridgeT = p2;
         pos = mix(posA, posB, bridgeT * 0.5 + 0.5);
-        float vib = sin(uTime * 2.8 + aSeed.y * 12.0) * (0.03 + uAudio * 0.06 + pulseBoost * 0.08);
+        float vib = sin(uTime * 2.8 + aSeed.y * 12.0) * (0.03 + uAudio * 0.08 + uBass * 0.22 + pulseBoost * 0.08);
         pos.y += vib;
         pos.z += cos(uTime * 2.4 + aSeed.y * 10.0) * jitter * 0.4;
       }
@@ -161,15 +165,15 @@ const DNA_VERTEX_SHADER = /* glsl */ `
     float dist = max(1.6, -mvPosition.z);
     vDepth = clamp(1.0 - (dist - 3.8) / 13.0, 0.0, 1.0);
     vEdgeFade = edgeFade;
-    vEnergy = clamp(uSurge * 0.68 + pulseBoost * 1.2 + uAudio * 0.3, 0.0, 1.6);
+    vEnergy = clamp(uSurge * 0.68 + uBass * 1.15 + pulseBoost * 1.2 + uAudio * 0.35, 0.0, 1.85);
     vTwinkle = 0.74 + 0.26 * sin(uTime * (1.8 + aSeed.x * 2.4) + aSeed.y * 18.0);
 
     float baseSize = kind < 1.5
       ? (22.0 + aSeed.x * 26.0)
       : (kind < 2.5 ? (15.5 + aSeed.x * 13.5) : (14.0 + aSeed.x * 28.0));
 
-    float sizeScale = 1.0 + pulseBoost * 0.8 + uSurge * 0.3;
-    gl_PointSize = clamp((baseSize * sizeScale * uPixelRatio) / dist, 1.8, 38.0);
+    float sizeScale = 1.0 + uBass * 0.62 + pulseBoost * 0.8 + uSurge * 0.3;
+    gl_PointSize = clamp((baseSize * sizeScale * uPixelRatio) / dist, 1.8, 42.0);
   }
 `
 
@@ -215,6 +219,7 @@ const FILAMENT_VERTEX_SHADER = /* glsl */ `
   uniform float uSpin;
   uniform float uSurge;
   uniform float uAudio;
+  uniform float uBass;
   uniform vec2 uPointer;
   uniform float uPulseOrigin;
   uniform float uPulseAge;
@@ -247,7 +252,7 @@ const FILAMENT_VERTEX_SHADER = /* glsl */ `
     carrierY += -uPointer.y * 0.62 * ptrProx;
 
     float baseRadius = (1.72 + 0.28 * sin(u * PI))
-                     * (1.0 + uSurge * 0.22 + pulseBoost * 0.24 + uAudio * 0.09 * sin(u * 18.0 - uTime * 3.8));
+                     * (1.0 + uSurge * 0.22 + uBass * 0.42 + pulseBoost * 0.24 + uAudio * 0.11 * sin(u * 18.0 - uTime * 3.8));
     float theta = u * PI * 6.0 + uSpin;
 
     vec3 posA = vec3(x, carrierY + sin(theta) * baseRadius, carrierZ + cos(theta) * baseRadius);
@@ -415,6 +420,7 @@ export function DnaWebGLScene({
   pulseSeq,
   pulseDir,
   audioActive,
+  audioReactiveRef,
 }: DnaWebGLSceneProps) {
   const mountRef = useRef<HTMLDivElement | null>(null)
   const chapterRef = useRef(chapterIdx)
@@ -507,6 +513,7 @@ export function DnaWebGLScene({
       uSpin: { value: 0 },
       uSurge: { value: 0 },
       uAudio: { value: 0 },
+      uBass: { value: 0 },
       uPixelRatio: { value: dpr },
       uPointer: { value: new THREE.Vector2(0, 0) },
       uPulseOrigin: { value: 0.5 },
@@ -641,9 +648,14 @@ export function DnaWebGLScene({
 
       const preset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
 
+      const live = audioReactiveRef?.current
+      const liveBass = live ? live.bass : 0
+      const liveLevel = live ? live.level : 0
+      const audioTarget = Math.max(audioRef.current ? 0.55 : 0, liveLevel)
+
       surgeRef.current *= Math.pow(0.09, dt)
       if (surgeRef.current < 0.003) surgeRef.current = 0
-      smoothAudio += ((audioRef.current ? 1 : 0) - smoothAudio) * Math.min(1, dt * 4)
+      smoothAudio += (audioTarget - smoothAudio) * Math.min(1, dt * 7)
 
       pointerSmooth.lerp(pointerTarget, Math.min(1, dt * 4.5))
       sharedUniforms.uPointer.value.copy(pointerSmooth)
@@ -654,14 +666,17 @@ export function DnaWebGLScene({
       currentAccent.lerp(targetAccent, colorLerp)
       currentSecondary.lerp(targetSecondary, colorLerp)
       bloomPass.strength +=
-        (preset.bloomStrength + surgeRef.current * 0.45 - bloomPass.strength) * Math.min(1, dt * 4)
+        (preset.bloomStrength + surgeRef.current * 0.45 + liveBass * 0.92 - bloomPass.strength) *
+        Math.min(1, dt * 8)
 
       spinPhase +=
-        dt * (0.42 + smoothAudio * 0.25 + surgeRef.current * 3.8 * spinDirRef.current)
+        dt *
+        (0.42 + smoothAudio * 0.45 + liveBass * 1.45 + surgeRef.current * 3.8 * spinDirRef.current)
       sharedUniforms.uTime.value += dt
       sharedUniforms.uSpin.value = spinPhase + progressRef.current * Math.PI * 1.15
       sharedUniforms.uSurge.value = surgeRef.current
       sharedUniforms.uAudio.value = smoothAudio
+      sharedUniforms.uBass.value = liveBass
 
       const pulseAge = (now - pulseStartMs) / 1350
       sharedUniforms.uPulseAge.value = pulseAge >= 0 && pulseAge <= 1.05 ? pulseAge : 2.0
@@ -669,7 +684,7 @@ export function DnaWebGLScene({
       targetCamPos.set(
         preset.pos[0] + pointerSmooth.x * 1.15,
         preset.pos[1] - pointerSmooth.y * 0.72,
-        preset.pos[2] - surgeRef.current * 0.65,
+        preset.pos[2] - surgeRef.current * 0.65 - liveBass * 0.55,
       )
       targetCamLook.set(
         preset.lookAt[0] + pointerSmooth.x * 0.35,

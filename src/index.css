@@ -58,6 +58,34 @@ body {
   );
 }
 
+/* Minimal monochrome range slider for audio seek & volume */
+.bio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 0;
+  outline: none;
+}
+
+.bio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  background: #f4f4f6;
+  border: 1px solid #070708;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+}
+
+.bio-range::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  background: #f4f4f6;
+  border: 1px solid #070708;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+}
+
 /* Subtle optical silver glare for editorial panels */
 .editorial-glare {
   position: relative;
