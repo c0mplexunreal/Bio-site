@@ -5,6 +5,7 @@ import { useOsuStats } from './hooks/useOsuStats'
 import { bindEditorialGlare, bindMagnetic, canAnimate, gsap } from './motion'
 import { IntroCurtain } from './components/IntroCurtain'
 import { KineticTitle } from './components/KineticTitle'
+import { DnaWebGLScene } from './components/DnaWebGLScene'
 import { BeatmapField } from './components/BeatmapField'
 import { OsuCursor } from './components/OsuCursor'
 import { MangaShutterFrame } from './components/MangaShutterFrame'
@@ -400,8 +401,18 @@ export default function App() {
       {/* Custom osu! White Glow Cursor with Smooth Trail (Desktop Only) */}
       <OsuCursor />
 
-      {/* Interactive Flow Ribbons + Timeline Background Canvas */}
+      {/* WebGL Bioluminescent 3D Particle DNA + UnrealBloom Scene */}
+      <DnaWebGLScene
+        chapterIdx={chapterIdx}
+        progress={scrubberProgress}
+        pulseSeq={pulseSeq}
+        pulseDir={transitionDir}
+        audioActive={Boolean(lanyard?.listening_to_spotify)}
+      />
+
+      {/* Architectural Cinema Timeline Rails & Waveform Overlay */}
       <BeatmapField
+        chapterIdx={chapterIdx}
         audioActive={Boolean(lanyard?.listening_to_spotify)}
         progress={scrubberProgress}
         pulseSeq={pulseSeq}
