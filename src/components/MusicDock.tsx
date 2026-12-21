@@ -97,7 +97,7 @@ function VinylSleeve3D({
         glareRef.current.style.opacity = p.active ? '1' : '0.45'
       }
       if (discHoverRef.current) {
-        discHoverRef.current.style.transform = `translate3d(${p.discNudge.toFixed(2)}px, 0, -4px)`
+        discHoverRef.current.style.transform = `translate3d(${p.discNudge.toFixed(2)}px, 0, 0px)`
       }
 
       const settled =
@@ -127,12 +127,12 @@ function VinylSleeve3D({
       const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1))
       const p = physRef.current
       p.active = true
-      p.trx = -ny * 18
-      p.try = nx * 24
+      p.trx = -ny * 15
+      p.try = nx * 19
       p.tgx = (nx * 0.5 + 0.5) * 100
       p.tgy = (ny * 0.5 + 0.5) * 100
-      // Nudge vinyl disc further out smoothly when touching/hovering the right vinyl side
-      p.targetNudge = nx > -0.1 ? 6 + nx * 6 : 2
+      // Gentle micro-nudge while staying firmly seated inside the sleeve pocket
+      p.targetNudge = nx > 0 ? 1.5 + nx * 2.5 : 0.8
       startLoop()
     }
 
@@ -157,10 +157,10 @@ function VinylSleeve3D({
   }, [])
 
   const isMd = size === 'md'
-  // Sleeve square + right-side space for the peeking vinyl record
+  // Sleeve square + compact right-side space so the vinyl stays unified inside the jacket
   const sleevePx = isMd ? 'h-16 w-16' : 'h-12 w-12'
-  const wrapWidth = isMd ? 'w-[104px] h-16' : 'w-[80px] h-12'
-  const labelSize = isMd ? 'h-7 w-7' : 'h-5 w-5'
+  const wrapWidth = isMd ? 'w-[96px] h-16' : 'w-[74px] h-12'
+  const labelSize = isMd ? 'h-6 w-6' : 'h-[18px] w-[18px]'
   const holeSize = isMd ? 'h-1.5 w-1.5' : 'h-1 w-1'
 
   return (
@@ -180,52 +180,59 @@ function VinylSleeve3D({
           : undefined
       }
       aria-label={onToggle ? (playing ? `Pause ${title}` : `Play ${title}`) : undefined}
-      style={{ perspective: '680px' }}
+      style={{ perspective: '760px' }}
       className={`relative shrink-0 select-none ${wrapWidth} ${onToggle ? 'cursor-pointer' : ''}`}
     >
-      {/* 3D Tilting Assembly */}
+      {/* Unified 3D Tilting Vinyl Jacket + Record Sandwich */}
       <div
         ref={rigRef}
         style={{ transformStyle: 'preserve-3d' }}
         className="relative h-full w-full will-change-transform"
       >
-        {/* Ambient Full-Color Glow Behind Vinyl & Sleeve */}
+        {/* Ambient Full-Color Glow Behind Unified Sleeve & Disc */}
         <div
           aria-hidden="true"
           style={{
             background: `radial-gradient(circle, ${glowColor} 0%, transparent 72%)`,
-            transform: 'translateZ(-16px)',
+            transform: 'translateZ(-8px)',
           }}
-          className={`pointer-events-none absolute -inset-2.5 rounded-full blur-lg transition-opacity duration-500 ${
+          className={`pointer-events-none absolute -inset-2 rounded-full blur-lg transition-opacity duration-500 ${
             playing ? 'opacity-95' : 'opacity-55'
           }`}
         />
 
-        {/* Peeking 3D Vinyl Record (slides further out & spins when playing) */}
+        {/* Back Cardboard Jacket Layer (-2px) so vinyl is physically sandwiched inside */}
+        <div
+          aria-hidden="true"
+          style={{ transform: 'translateZ(-2px)' }}
+          className={`pointer-events-none absolute top-0 left-0 ${sleevePx} border border-white/15 bg-[#08080b] shadow-[4px_8px_18px_rgba(0,0,0,0.85)]`}
+        />
+
+        {/* Vinyl Record Seated Tightly Inside Jacket (92% height, 0px Z plane) */}
         <div
           ref={discHoverRef}
-          style={{ transform: 'translate3d(0px, 0, -4px)' }}
-          className={`pointer-events-none absolute top-0 left-0 ${sleevePx}`}
+          style={{ transform: 'translate3d(0px, 0, 0px)' }}
+          className={`pointer-events-none absolute top-0 left-0 flex items-center justify-center ${sleevePx}`}
         >
           <div
-            className="h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="h-[92%] w-[92%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{
-              transform: playing ? 'translateX(56%)' : 'translateX(38%)',
+              transform: playing ? 'translateX(48%)' : 'translateX(34%)',
             }}
           >
             <div
               style={{
                 animationPlayState: playing ? 'running' : 'paused',
                 boxShadow: playing
-                  ? `0 0 18px -2px ${glowColor}, 0 8px 18px rgba(0,0,0,0.85)`
-                  : '0 6px 14px rgba(0,0,0,0.8)',
+                  ? `0 0 16px -3px ${glowColor}, inset 0 0 4px rgba(0,0,0,0.9)`
+                  : 'inset 0 0 4px rgba(0,0,0,0.9)',
               }}
-              className="vinyl-spin vinyl-grooves relative flex h-full w-full items-center justify-center rounded-full border border-white/20"
+              className="vinyl-spin vinyl-grooves relative flex h-full w-full items-center justify-center rounded-full border border-white/22"
             >
               {/* Inner Grooved Reflection Ring */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-[14%] rounded-full border border-white/8"
+                className="pointer-events-none absolute inset-[15%] rounded-full border border-white/10"
               />
               {/* Full-Color Center Record Label */}
               <div
@@ -247,13 +254,13 @@ function VinylSleeve3D({
           </div>
         </div>
 
-        {/* Front 3D Full-Color Album Sleeve */}
+        {/* Front 3D Full-Color Album Sleeve (+2px) seamlessly overlapping the disc */}
         <div
           style={{
-            transform: 'translateZ(10px)',
+            transform: 'translateZ(2px)',
             boxShadow: playing
-              ? `0 0 22px -6px ${glowColor}, 6px 10px 22px rgba(0,0,0,0.88)`
-              : '4px 8px 18px rgba(0,0,0,0.85)',
+              ? `0 0 20px -6px ${glowColor}, 3px 0 10px rgba(0,0,0,0.75)`
+              : '3px 0 9px rgba(0,0,0,0.75)',
           }}
           className={`relative ${sleevePx} overflow-hidden border border-white/25 bg-[#0b0b0f]`}
         >
@@ -264,10 +271,10 @@ function VinylSleeve3D({
             className="h-full w-full object-cover"
           />
 
-          {/* Right-edge cardboard opening shadow so the vinyl feels physically tucked inside */}
+          {/* Subtle right pocket opening lip shadow where the disc emerges */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-2 bg-gradient-to-l from-black/65 to-transparent"
+            className="pointer-events-none absolute inset-y-0 right-0 w-1.5 bg-gradient-to-l from-black/70 to-transparent"
           />
 
           {/* Dynamic 3D Specular Sleeve Glare tracking pointer */}
