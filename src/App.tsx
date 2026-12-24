@@ -17,6 +17,7 @@ import { CerniaSpotlight } from './components/CerniaSpotlight'
 import { OsuCard } from './components/OsuCard'
 import { ProjectsSection } from './components/ProjectsSection'
 import { SocialIcon } from './components/SocialIcons'
+import { StackIconRow } from './components/StackIcons'
 
 class SceneErrorBoundary extends Component<
   { children: ReactNode },
@@ -545,12 +546,16 @@ export default function App() {
                     ready={entranceReady}
                   />
 
-                  <p
-                    data-ch-item
-                    className="mt-4 max-w-xl text-base leading-relaxed text-muted sm:text-lg"
-                  >
-                    {SITE_CONFIG.profile.bio}
-                  </p>
+                  <div data-ch-item className="mt-5 max-w-xl space-y-2.5">
+                    {SITE_CONFIG.profile.stack.map((group) => (
+                      <div key={group.label} className="flex flex-wrap items-center gap-2.5">
+                        <span className="w-12 shrink-0 font-mono text-[10px] tracking-[0.18em] text-muted/80 uppercase">
+                          {group.label}
+                        </span>
+                        <StackIconRow ids={group.ids} />
+                      </div>
+                    ))}
+                  </div>
 
                   <div data-ch-item className="mt-6">
                     <DiscordRpcCard

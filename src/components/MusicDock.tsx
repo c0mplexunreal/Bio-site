@@ -121,6 +121,7 @@ function VinylSleeve3D({
     if (!el) return
 
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
       const rect = el.getBoundingClientRect()
       if (rect.width <= 0 || rect.height <= 0) return
       const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1))
@@ -338,6 +339,19 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     }
   }, [])
 
+  // Close tray when tapping/clicking outside on mobile & desktop
+  useEffect(() => {
+    if (!trayOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      const root = cardRef.current
+      if (root && e.target instanceof Node && !root.contains(e.target)) {
+        setTrayOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [trayOpen])
+
   if (mode === 'hidden') return null
 
   const accentLineClass = ACCENT_LINE[chapterIdx] ?? ACCENT_LINE[0]
@@ -353,7 +367,8 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     setMode('dock')
   }
 
-  const openTray = () => {
+  const openTray = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return
     if (closeTimerRef.current) {
       window.clearTimeout(closeTimerRef.current)
       closeTimerRef.current = null
@@ -361,7 +376,8 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     setTrayOpen(true)
   }
 
-  const scheduleCloseTray = () => {
+  const scheduleCloseTray = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return
     if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
     closeTimerRef.current = window.setTimeout(() => {
       setTrayOpen(false)

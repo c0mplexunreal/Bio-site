@@ -163,7 +163,7 @@ export function CerniaSpotlight() {
         <span>TC 00:15 // FEATURED</span>
         <span className="inline-flex items-center gap-2 text-ink">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          LIVE - BOT.C0MPLEX.SITE
+          LIVE - CERNIA.C0MPLEX.SITE
         </span>
       </div>
 
@@ -179,13 +179,21 @@ export function CerniaSpotlight() {
                   className="pointer-events-none absolute -inset-2 rounded-2xl bg-sky-400/22 opacity-70 blur-xl transition-opacity duration-500 group-hover/logo:opacity-100"
                 />
                 <div className="relative h-14 w-14 rounded-2xl bg-gradient-to-b from-sky-300/35 via-white/15 to-white/[0.04] p-[3px] shadow-[0_0_24px_-6px_rgba(125,211,252,0.35),0_12px_28px_-10px_rgba(0,0,0,0.9)]">
-                  <div className="relative h-full w-full overflow-hidden rounded-[13px] bg-[#0a0c12]">
-                    <img
-                      src={cernia.logoPath}
-                      alt={cernia.name}
-                      loading="eager"
-                      className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/logo:scale-105"
-                    />
+                  <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[13px] bg-[#0a0c12] p-2.5 text-ink">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 174 174"
+                      fill="currentColor"
+                      aria-label={cernia.name}
+                      className="h-full w-full transition-transform duration-500 ease-out group-hover/logo:scale-105"
+                    >
+                      <path d="M 80.0,47.5 L 74.0,46.5 L 63.0,62.5 L 47.0,52.5 L 66.0,23.5 L 100.0,32.5 L 95.0,50.5 Z" />
+                      <path d="M 152.0,43.5 L 150.0,51.5 L 141.0,66.5 L 129.0,78.5 L 118.0,85.5 L 116.0,85.5 L 98.0,67.5 L 106.0,54.5 L 116.0,44.5 L 127.0,38.5 L 135.0,36.5 L 152.0,37.5 L 154.0,38.5 Z" />
+                      <path d="M 76.0,60.5 L 76.0,51.5 L 78.0,51.5 L 114.0,86.5 L 114.0,151.5 L 111.0,150.5 L 72.0,103.5 Z" />
+                      <path d="M 14.0,84.5 L 24.0,76.5 L 35.0,72.5 L 48.0,71.5 L 61.0,73.5 L 71.0,77.5 L 69.0,102.5 L 55.0,105.5 L 31.0,102.5 L 10.0,91.5 Z" />
+                      <path d="M 120.0,116.5 L 118.0,116.5 L 118.0,91.5 L 122.0,89.5 L 132.0,87.5 L 144.0,88.5 L 165.0,99.5 L 163.0,103.5 L 146.0,112.5 Z" />
+                      <path d="M 75.0,135.5 L 72.0,138.5 L 57.0,144.5 L 41.0,146.5 L 44.0,132.5 L 52.0,119.5 L 59.0,113.5 L 70.0,108.5 L 73.0,109.5 L 87.0,126.5 L 84.0,130.5 Z" />
+                    </svg>
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0 rounded-[13px] ring-1 ring-inset ring-white/15"
