@@ -2,7 +2,7 @@
 
 # c0mplex.site
 
-Personal dossier & interactive portfolio for **c0mplex** — developer & rhythm gamer.
+Personal dossier & interactive portfolio for **c0mplex** - developer & rhythm gamer.
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=070708)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -21,7 +21,7 @@ The site is structured as a persistent 4-chapter stage driven by GSAP transition
 | Timecode | Chapter | Highlights |
 |---|---|---|
 | `00:00` | **Intro** | Profile, tech stack, live Discord RPC via Lanyard, shutter-locked portrait frame |
-| `00:15` | **Cernia** | Active project spotlight — [Cernia-Desktop](https://github.com/c0mplexunreal/Cernia-Desktop) (C++20 / Qt 6 / FFmpeg / D3D11) |
+| `00:15` | **Cernia** | Active project spotlight - [Cernia-Desktop](https://github.com/c0mplexunreal/Cernia-Desktop) (C++20 / Qt 6 / FFmpeg / D3D11) |
 | `00:30` | **osu!** | Live `osu!standard` profile stats via Cloudflare Pages Function (`/api/osu`) |
 | `00:45` | **Archive** | Projects index (`Cernia-Desktop`, `Cernia-Web`) and social / email links |
 
