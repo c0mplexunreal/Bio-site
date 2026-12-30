@@ -8,13 +8,6 @@ interface MangaShutterFrameProps {
   className?: string
 }
 
-/**
- * Editorial 3:4 interactive portrait frame:
- * - Monochrome B&W at rest with physics-driven radial color iris on hover
- * - True 3D holographic card tilt (rotateX/rotateY) with floating viewfinder
- *   crop marks (+Z) and a pearlescent specular sheen tracking the cursor
- * - Click triggers a subtle optical camera shutter flash and toggles full-color lock
- */
 export function MangaShutterFrame({
   src,
   alt,
@@ -86,7 +79,6 @@ export function MangaShutterFrame({
       s.rotX += (s.targetRotX - s.rotX) * posEase
       s.rotY += (s.targetRotY - s.rotY) * posEase
 
-      // Elastic shutter click recoil & optical flash decay
       s.recoil *= Math.exp(-14 * dt)
       if (s.recoil < 0.0005) s.recoil = 0
       s.flash *= Math.exp(-10 * dt)
@@ -104,7 +96,6 @@ export function MangaShutterFrame({
       const radiusPct = eased * 148
       const scale = 1 + eased * 0.036
 
-      // 3D holographic card tilt + subtle click shutter recoil
       if (figureRef.current && !reducedMotion) {
         const cardScale = 1 - s.recoil * 0.018
         figureRef.current.style.transform = `rotateX(${s.rotX.toFixed(2)}deg) rotateY(${s.rotY.toFixed(2)}deg) scale(${cardScale.toFixed(4)})`
@@ -123,19 +114,16 @@ export function MangaShutterFrame({
         colorImgRef.current.style.transform = imgTransform
       }
 
-      // Pearlescent holographic specular sheen gliding smoothly across the portrait
       if (sheenRef.current) {
         const sheenOp = s.hovered ? 0.58 : s.locked ? 0.22 : 0
         sheenRef.current.style.opacity = sheenOp.toFixed(3)
         sheenRef.current.style.background = `radial-gradient(circle at ${s.ox.toFixed(1)}% ${s.oy.toFixed(1)}%, rgba(255,255,255,0.34) 0%, rgba(214,234,255,0.12) 28%, rgba(255,214,238,0.06) 46%, transparent 72%)`
       }
 
-      // Camera shutter flash overlay
       if (flashRef.current) {
         flashRef.current.style.opacity = (s.flash * 0.58).toFixed(3)
       }
 
-      // Luminous aperture wave ring
       if (ringRef.current) {
         if (s.ringActive || (s.reveal > 0.01 && s.reveal < 0.985)) {
           const vp = viewportRef.current
@@ -240,7 +228,6 @@ export function MangaShutterFrame({
               : 'border-white/12'
         }`}
       >
-        {/* Top Cinema Frame Registration Bar (clean minimal) */}
         <figcaption className="flex items-center justify-between border-b border-white/10 px-3.5 py-2.5 font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
           <span>{frameLabel}</span>
           {locked && (
@@ -251,7 +238,6 @@ export function MangaShutterFrame({
           )}
         </figcaption>
 
-        {/* Interactive 3D Dual-Layer Optical Color Iris & Shutter Viewport */}
         <div
           ref={viewportRef}
           onPointerEnter={handleEnter}
@@ -278,7 +264,6 @@ export function MangaShutterFrame({
           style={{ transformStyle: 'preserve-3d' }}
           className="relative aspect-[3/4] w-full cursor-pointer overflow-hidden bg-[#0a0a0d] select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
         >
-          {/* Base Layer: High-Contrast Monochrome B&W */}
           <img
             ref={monoImgRef}
             src={src}
@@ -287,7 +272,6 @@ export function MangaShutterFrame({
             className="h-full w-full object-cover object-center grayscale contrast-[1.12] brightness-[0.92] will-change-transform"
           />
 
-          {/* Top Layer: Full Vibrant Color Revealed Smoothly via Radial Iris */}
           <div
             ref={colorLayerRef}
             aria-hidden="true"
@@ -303,34 +287,29 @@ export function MangaShutterFrame({
             />
           </div>
 
-          {/* Pearlescent Holographic Specular Sheen gliding with 3D tilt */}
           <div
             ref={sheenRef}
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-0 mix-blend-screen transition-opacity duration-300"
           />
 
-          {/* Optical Camera Shutter Flash Overlay */}
           <div
             ref={flashRef}
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-white opacity-0"
           />
 
-          {/* Luminous Aperture Wave Ring */}
           <div
             ref={ringRef}
             aria-hidden="true"
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/80 opacity-0 shadow-[0_0_26px_rgba(255,255,255,0.55)]"
           />
 
-          {/* Subtle Dark Edge Vignette */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 shadow-[inset_0_0_48px_rgba(7,7,8,0.55)]"
           />
 
-          {/* Floating 3D Viewfinder Corner Crop Marks (+Z parallax plane) */}
           <div
             aria-hidden="true"
             style={{ transform: 'translateZ(24px)' }}
@@ -343,7 +322,6 @@ export function MangaShutterFrame({
           </div>
         </div>
 
-        {/* Bottom Progress Hairline + Ruler Ticks */}
         <div className="relative border-t border-white/10">
           <div
             ref={meterRef}

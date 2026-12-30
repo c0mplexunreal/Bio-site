@@ -2,15 +2,10 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 
 export interface AudioReactiveFrame {
   playing: boolean
-  /** Low-end kick / sub-bass energy (0..1) */
   bass: number
-  /** Mid-range melody / snare energy (0..1) */
   mid: number
-  /** High-frequency synth / hi-hat shimmer (0..1) */
   high: number
-  /** Overall RMS-like loudness level (0..1) */
   level: number
-  /** Live FFT frequency bins (64 values, 0..255) for waveform visualization */
   bins: Uint8Array
 }
 
@@ -30,13 +25,8 @@ export interface SiteAudioController {
 }
 
 const FFT_SIZE = 256
-const BIN_COUNT = FFT_SIZE / 2 // 128
+const BIN_COUNT = FFT_SIZE / 2
 
-/**
- * Manages background soundtrack playback plus a real-time Web Audio AnalyserNode
- * feeding zero-rerender 60fps bass/mid/high/spectrum data into the 3D DNA shader
- * and bottom acoustic waveform.
- */
 export function useSiteAudio(src: string, initialVolume = 0.45): SiteAudioController {
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -58,7 +48,6 @@ export function useSiteAudio(src: string, initialVolume = 0.45): SiteAudioContro
     bins: new Uint8Array(64),
   })
 
-  // Create persistent audio element once
   useEffect(() => {
     const audio = new Audio(src)
     audio.loop = true
@@ -103,7 +92,6 @@ export function useSiteAudio(src: string, initialVolume = 0.45): SiteAudioContro
     }
   }, [src, initialVolume])
 
-  // Real-time 60fps FFT analysis loop (runs only while playing or decaying to zero)
   useEffect(() => {
     let raf = 0
 
@@ -186,7 +174,6 @@ export function useSiteAudio(src: string, initialVolume = 0.45): SiteAudioContro
       audioCtxRef.current = ctx
       analyserRef.current = analyser
     } catch {
-      // Fallback: play audio cleanly without analyser if restricted
     }
   }, [])
 

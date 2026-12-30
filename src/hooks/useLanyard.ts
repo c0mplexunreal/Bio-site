@@ -114,7 +114,6 @@ export function useLanyard(userId: string) {
           setConnected(true)
         }
       } catch {
-        // Offline or user has not joined Lanyard server yet; stay on graceful fallback
       }
     }
 
@@ -143,7 +142,6 @@ export function useLanyard(userId: string) {
             setConnected(true)
           }
         } catch {
-          // Ignore malformed frame
         }
       }
       ws.onerror = () => {

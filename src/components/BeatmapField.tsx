@@ -7,33 +7,21 @@ interface ChapterBeam {
 }
 
 interface BeatmapFieldProps {
-  /** Active chapter index (0..3) for subtle matching accent tint on scan beam & playhead */
   chapterIdx?: number
-  /** Raises bottom waveform energy when listening to Spotify */
   audioActive?: boolean
-  /** Normalized chapter timeline progress (0..1) */
   progress?: number
-  /** Increments on every chapter transition to trigger scan beam & waveform surge */
   pulseSeq?: number
-  /** Travel direction of last chapter transition */
   pulseDir?: 'down' | 'up'
-  /** Real-time Web Audio Analyser ref for live spectrum waveform */
   audioReactiveRef?: MutableRefObject<AudioReactiveFrame>
 }
 
 const CHAPTER_BEAM_RGB: Array<[number, number, number]> = [
-  [244, 244, 246], // 00:00 INTRO - Silver
-  [125, 211, 252], // 00:15 CERNIA - Cryo Blue
-  [249, 168, 212], // 00:30 OSU! - Sakura Rose
-  [244, 244, 246], // 00:45 ARCHIVE - Silver
+  [244, 244, 246],
+  [125, 211, 252],
+  [249, 168, 212],
+  [244, 244, 246],
 ]
 
-/**
- * Razor-sharp 2D editorial HUD overlay layered above DnaWebGLScene:
- * - Architectural left/right cinema timeline rails & millimeter ticks
- * - Traveling chapter playhead blip + directional scan beam on chapter transition
- * - Bottom acoustic hairline waveform reacting to Spotify and chapter transitions
- */
 export function BeatmapField({
   chapterIdx = 0,
   audioActive = false,
@@ -112,7 +100,6 @@ export function BeatmapField({
       const speedMag = Math.min(48, Math.abs(smoothVelocity) + surgeRef.current * 24)
       wavePhase += 0.026 + smoothVelocity * 0.006 + surgeRef.current * 0.09
 
-      // 1. Architectural left/right cinema frame rails on wide viewports
       if (width >= 1024) {
         const margin = Math.max(36, Math.min(84, width * 0.055))
         const railAlpha = 0.055 + Math.min(0.14, speedMag * 0.0035)
@@ -147,7 +134,6 @@ export function BeatmapField({
         ctx.fillRect(margin - 1.5, playheadY - phHalf, 3, phHalf * 2)
       }
 
-      // 2. Chapter transition horizontal scan beam
       for (let i = beamsRef.current.length - 1; i >= 0; i--) {
         const b = beamsRef.current[i]
         const age = (now - b.born) / 680
@@ -166,7 +152,6 @@ export function BeatmapField({
         ctx.fillRect(0, beamY - 28, width, 56)
       }
 
-      // 3. Acoustic hairline waveform reacting live to Web Audio FFT bins, Spotify and chapter transitions
       const live = audioReactiveRef?.current
       const liveLevel = live ? live.level : 0
       const liveBass = live ? live.bass : 0
@@ -184,7 +169,6 @@ export function BeatmapField({
       for (let x = 0; x <= width; x += step) {
         const nx = x / Math.max(width, 1)
         const envelope = Math.sin(nx * Math.PI)
-        // Symmetric mirror index from center so bass punches strongest in center & highs shimmer at edges
         const centerDist = Math.abs(nx - 0.5) * 2
         let fftOffset = 0
         if (live && liveLevel > 0.01) {

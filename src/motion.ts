@@ -10,9 +10,6 @@ export function canAnimate(): boolean {
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/**
- * Interruptible continuous magnetic pull on pointer hover.
- */
 export function bindMagnetic(el: HTMLElement, strength = 6): () => void {
   if (!canAnimate()) return () => {}
   if (window.matchMedia('(pointer: coarse)').matches) return () => {}
@@ -50,9 +47,6 @@ export function bindMagnetic(el: HTMLElement, strength = 6): () => void {
   }
 }
 
-/**
- * Continuous rAF-damped monochrome optical glare following cursor across panels.
- */
 export function bindEditorialGlare(el: HTMLElement): () => void {
   if (!canAnimate()) return () => {}
   if (window.matchMedia('(pointer: coarse)').matches) return () => {}

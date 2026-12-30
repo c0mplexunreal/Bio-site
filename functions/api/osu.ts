@@ -1,12 +1,3 @@
-/**
- * Cloudflare Pages Function: GET /api/osu?id=17125172&mode=osu
- *
- * Configure these encrypted environment variables in Cloudflare Pages -> Settings -> Variables:
- *   OSU_CLIENT_ID      (from https://osu.ppy.sh/home/account/edit#oauth)
- *   OSU_CLIENT_SECRET
- *
- * If not configured yet, returns { live: false } cleanly so the frontend shows its fallback card.
- */
 
 interface Env {
   OSU_CLIENT_ID?: string

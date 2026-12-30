@@ -12,10 +12,6 @@ const INTERACTIVE_SELECTOR =
 const TRAIL_TTL_MS = 185
 const BASE_CORE_RADIUS = 7
 
-/**
- * osu!-style pure white glowing circular cursor with smooth interpolated cursor trail.
- * Automatically activates only on fine desktop pointers and hides cleanly on touch devices.
- */
 export function OsuCursor() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
@@ -136,7 +132,6 @@ export function OsuCursor() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, height)
 
-      // Smoothly ease cursor visibility, hover scale and click squeeze
       const targetOpacity = visible ? 1 : 0
       opacity += (targetOpacity - opacity) * 0.24
 
@@ -146,7 +141,6 @@ export function OsuCursor() {
       const targetRing = hovered && !pressed ? 1 : 0
       ringAlpha += (targetRing - ringAlpha) * 0.18
 
-      // Prune expired trail nodes
       while (trail.length > 0 && now - trail[0].born > TRAIL_TTL_MS) {
         trail.shift()
       }
@@ -155,7 +149,6 @@ export function OsuCursor() {
         ctx.save()
         ctx.globalCompositeOperation = 'lighter'
 
-        // 1. Silky osu! white glowing cursor trail
         for (let i = 0; i < trail.length; i++) {
           const node = trail[i]
           const life = 1 - (now - node.born) / TRAIL_TTL_MS
@@ -177,7 +170,6 @@ export function OsuCursor() {
           ctx.fill()
         }
 
-        // 2. Main osu! white glow aura (soft bloom)
         const coreR = BASE_CORE_RADIUS * scale
         const haloR = coreR * (hovered ? 3.9 : 3.3)
         const halo = ctx.createRadialGradient(mx, my, coreR * 0.2, mx, my, haloR)
@@ -193,7 +185,6 @@ export function OsuCursor() {
 
         ctx.restore()
 
-        // 3. Pure crisp white circular osu! core + subtle specular border
         ctx.save()
         ctx.fillStyle = `rgba(255, 255, 255, ${(0.98 * opacity).toFixed(3)})`
         ctx.shadowColor = `rgba(255, 255, 255, ${(0.95 * opacity).toFixed(3)})`
@@ -202,7 +193,6 @@ export function OsuCursor() {
         ctx.arc(mx, my, coreR, 0, Math.PI * 2)
         ctx.fill()
 
-        // Delicate outer halo ring on interactive targets
         if (ringAlpha > 0.02) {
           ctx.shadowBlur = 0
           ctx.strokeStyle = `rgba(255, 255, 255, ${(0.42 * ringAlpha * opacity).toFixed(3)})`

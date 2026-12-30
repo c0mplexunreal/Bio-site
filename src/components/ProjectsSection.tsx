@@ -1,14 +1,10 @@
 import { SITE_CONFIG, type ProjectItem } from '../config'
 
-/**
- * Editorial tabular index for past & upcoming projects outside Cernia.
- */
 export function ProjectsSection() {
   const projects: readonly ProjectItem[] = SITE_CONFIG.projects
 
   return (
     <div className="border border-white/12 bg-panel">
-      {/* Column Header Row */}
       <div className="hidden grid-cols-12 border-b border-white/10 px-5 py-3 font-mono text-[10px] tracking-[0.24em] text-muted uppercase sm:grid sm:px-6">
         <span className="col-span-2">YEAR</span>
         <span className="col-span-3">PROJECT</span>

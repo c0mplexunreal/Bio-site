@@ -7,17 +7,11 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
 interface DnaWebGLSceneProps {
-  /** Active chapter index (0..3) controlling 3D camera rig & dynamic accent tint */
   chapterIdx: number
-  /** Normalized chapter timeline progress (0..1) */
   progress: number
-  /** Increments on every chapter transition to trigger 3D rotational spin surge */
   pulseSeq: number
-  /** Travel direction of last chapter transition */
   pulseDir: 'down' | 'up'
-  /** Raises bioluminescent breathing when listening to Spotify */
   audioActive: boolean
-  /** Real-time Web Audio Analyser ref for live bass/kick reactivity */
   audioReactiveRef?: MutableRefObject<AudioReactiveFrame>
 }
 
@@ -31,7 +25,6 @@ interface CameraPreset {
 }
 
 const CHAPTER_PRESETS: CameraPreset[] = [
-  // 00:00 INTRO - Wide editorial hero vista, pure silver platinum
   {
     pos: [0.35, 0.15, 10.6],
     lookAt: [0.0, 0.0, 0.0],
@@ -40,7 +33,6 @@ const CHAPTER_PRESETS: CameraPreset[] = [
     secondaryHex: 0xa5b4cf,
     bloomStrength: 0.96,
   },
-  // 00:15 CERNIA - Sweeping low-angle close-up, cryo ice-blue accent
   {
     pos: [-3.4, -1.5, 7.8],
     lookAt: [0.85, 0.08, 0.0],
@@ -49,7 +41,6 @@ const CHAPTER_PRESETS: CameraPreset[] = [
     secondaryHex: 0x0ea5e9,
     bloomStrength: 1.12,
   },
-  // 00:30 OSU! - Energetic diagonal longitudinal fly-along, delicate sakura rose accent
   {
     pos: [3.75, 1.7, 7.4],
     lookAt: [-0.85, -0.12, 0.0],
@@ -58,7 +49,6 @@ const CHAPTER_PRESETS: CameraPreset[] = [
     secondaryHex: 0xf472b6,
     bloomStrength: 1.1,
   },
-  // 00:45 ARCHIVE - Calm elevated panoramic overview, pure silver monochrome
   {
     pos: [0.0, 2.55, 12.2],
     lookAt: [0.0, -0.18, 0.0],
@@ -69,7 +59,7 @@ const CHAPTER_PRESETS: CameraPreset[] = [
   },
 ]
 
-const DNA_VERTEX_SHADER = /* glsl */ `
+const DNA_VERTEX_SHADER =  `
   attribute vec4 aParam; // x: u [0..1], y: phase/bridgeT, z: radialJitter, w: kind (0=A, 1=B, 2=rung, 3=spore)
   attribute vec3 aSeed;  // x: sizeSeed, y: twinklePhase, z: angleJitter
 
@@ -98,7 +88,6 @@ const DNA_VERTEX_SHADER = /* glsl */ `
     float kind = aParam.w;
     vKind = kind;
 
-    // 6-slot simultaneous bio-electric wave ring buffer (overlapping pulses never interrupt each other)
     float pulseBoost = 0.0;
     if (kind < 2.5) {
       for (int i = 0; i < 6; i++) {
@@ -184,7 +173,7 @@ const DNA_VERTEX_SHADER = /* glsl */ `
   }
 `
 
-const DNA_FRAGMENT_SHADER = /* glsl */ `
+const DNA_FRAGMENT_SHADER =  `
   uniform vec3 uAccentColor;
   uniform vec3 uSecondaryColor;
 
@@ -199,7 +188,6 @@ const DNA_FRAGMENT_SHADER = /* glsl */ `
     float d = length(uv);
     if (d > 0.5) discard;
 
-    // Balanced bioluminescent glow: incandescent HDR core + creamy halo with pitch-dark obsidian contrast
     float sharpness = mix(5.4, 13.5, vDepth);
     float core = exp(-d * d * sharpness * 2.2);
     float halo = exp(-d * d * 6.0) * 0.44;
@@ -218,7 +206,7 @@ const DNA_FRAGMENT_SHADER = /* glsl */ `
   }
 `
 
-const FILAMENT_VERTEX_SHADER = /* glsl */ `
+const FILAMENT_VERTEX_SHADER =  `
   attribute float aU;
   attribute float aBridge; // -1.0 = Strand A, +1.0 = Strand B or intermediate rung endpoint
 
@@ -277,7 +265,7 @@ const FILAMENT_VERTEX_SHADER = /* glsl */ `
   }
 `
 
-const FILAMENT_FRAGMENT_SHADER = /* glsl */ `
+const FILAMENT_FRAGMENT_SHADER =  `
   uniform vec3 uAccentColor;
   uniform float uSurge;
   uniform float uOpacityScale;
@@ -392,7 +380,6 @@ function buildFilamentGeometry(bridgeVal: number): THREE.BufferGeometry {
 }
 
 function buildRungSegmentsGeometry(rungCount: number): THREE.BufferGeometry {
-  // 2 split segments per rung (4 vertices per rung) for hydrogen-bond center break
   const vertCount = rungCount * 4
   const positions = new Float32Array(vertCount * 3)
   const uAttr = new Float32Array(vertCount)
@@ -401,12 +388,10 @@ function buildRungSegmentsGeometry(rungCount: number): THREE.BufferGeometry {
   for (let r = 0; r < rungCount; r++) {
     const u = (r + 1) / (rungCount + 1)
     const base = r * 4
-    // Segment 1: Strand A (-0.98) -> Center gap (-0.08)
     uAttr[base] = u
     bridgeAttr[base] = -0.98
     uAttr[base + 1] = u
     bridgeAttr[base + 1] = -0.08
-    // Segment 2: Center gap (+0.08) -> Strand B (+0.98)
     uAttr[base + 2] = u
     bridgeAttr[base + 2] = 0.08
     uAttr[base + 3] = u
@@ -421,10 +406,6 @@ function buildRungSegmentsGeometry(rungCount: number): THREE.BufferGeometry {
   return geometry
 }
 
-/**
- * Real-time WebGL Bioluminescent 3D Particle DNA + UnrealBloom scene.
- * Choreographs cinematic 3D camera angles and subtle chapter accent colors across all 4 chapters.
- */
 export function DnaWebGLScene({
   chapterIdx,
   progress,
@@ -514,7 +495,6 @@ export function DnaWebGLScene({
 
       renderer.setPixelRatio(dpr)
       renderer.setSize(width, height)
-      // Pure obsidian #070708 void with NoToneMapping so background never lifts to gray
       renderer.toneMapping = THREE.NoToneMapping
       const bgCol = new THREE.Color('#070708')
       renderer.setClearColor(bgCol, 1)
@@ -552,7 +532,6 @@ export function DnaWebGLScene({
       const initialPreset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
       camera.position.set(...initialPreset.pos)
 
-      // Balanced HDR UnrealBloom: vivid glowing strands & orbs while obsidian void stays deep black
       composer = new EffectComposer(renderer)
       const renderPass = new RenderPass(scene, camera)
       const bloomPass = new UnrealBloomPass(
@@ -587,7 +566,6 @@ export function DnaWebGLScene({
         uSecondaryColor: { value: currentSecondary },
       }
 
-      // 1. ~3,400 Bioluminescent DNA + Base-Pair + Bokeh Spore Particles
       dnaGeometry = buildDnaGeometry(isMobile)
       dnaMaterial = new THREE.ShaderMaterial({
         vertexShader: DNA_VERTEX_SHADER,
@@ -601,7 +579,6 @@ export function DnaWebGLScene({
       dnaPoints.frustumCulled = false
       scene.add(dnaPoints)
 
-      // 2. Luminous Helical Backbone Filaments (Strand A & Strand B)
       filamentMaterial = new THREE.ShaderMaterial({
         vertexShader: FILAMENT_VERTEX_SHADER,
         fragmentShader: FILAMENT_FRAGMENT_SHADER,
@@ -621,7 +598,6 @@ export function DnaWebGLScene({
       filamentB.frustumCulled = false
       scene.add(filamentA, filamentB)
 
-      // 3. Molecular Hydrogen-Bond Base-Pair Rung Lines
       rungMaterial = new THREE.ShaderMaterial({
         vertexShader: FILAMENT_VERTEX_SHADER,
         fragmentShader: FILAMENT_FRAGMENT_SHADER,
@@ -647,7 +623,6 @@ export function DnaWebGLScene({
       const pointerTarget = new THREE.Vector2(0, 0)
       const pointerSmooth = new THREE.Vector2(0, 0)
 
-      // 6-slot simultaneous pulse ring buffer (overlapping waves never cancel prior waves)
       const pulseSlots = Array.from({ length: 6 }, () => ({ origin: 0.5, startMs: -9999 }))
       let nextPulseSlot = 0
       let pointerHeld = false
@@ -667,7 +642,6 @@ export function DnaWebGLScene({
         lastEmitU = uOrigin
       }
 
-      // Instant chapter sync for reduced-motion mode
       snapStaticRef.current = () => {
         if (!reducedMotion || contextLost || !composer) return
         const preset = CHAPTER_PRESETS[chapterRef.current] ?? CHAPTER_PRESETS[0]
@@ -684,7 +658,6 @@ export function DnaWebGLScene({
         try {
           composer.render()
         } catch {
-          // Ignore transient WebGL frame errors
         }
       }
 
@@ -735,7 +708,6 @@ export function DnaWebGLScene({
           try {
             composer.render()
           } catch {
-            // Ignore transient WebGL frame errors
           }
         }
       }
@@ -783,7 +755,6 @@ export function DnaWebGLScene({
         const colorLerp = Math.min(1, dt * 2.8)
         currentAccent.lerp(targetAccent, colorLerp)
         currentSecondary.lerp(targetSecondary, colorLerp)
-        // Update 6-slot simultaneous pulse ring buffer + continuous hold energy stream
         let activePulseSum = 0
         for (let i = 0; i < pulseSlots.length; i++) {
           const slot = pulseSlots[i]
@@ -800,7 +771,6 @@ export function DnaWebGLScene({
         holdEnergy += (holdTarget - holdEnergy) * Math.min(1, dt * (pointerHeld ? 9 : 4.5))
         sharedUniforms.uHoldEnergy.value = holdEnergy
 
-        // While holding pointer down without moving, keep emitting smooth rhythmic energy waves
         if (pointerHeld && !reducedMotion && now - lastEmitMs >= 260) {
           const clientX = (pointerTarget.x * 0.5 + 0.5) * width
           emitPulse(clientX, now)

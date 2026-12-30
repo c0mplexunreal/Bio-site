@@ -52,11 +52,6 @@ export interface OsuFallbackStats {
   gradeA: number | null
 }
 
-/**
- * ============================================================================
- * CENTRAL SITE CONFIG - EDIT EVERYTHING FOR c0mplex.site RIGHT HERE
- * ============================================================================
- */
 export const SITE_CONFIG = {
   profile: {
     displayName: 'c0mplex',
@@ -119,71 +114,44 @@ export const SITE_CONFIG = {
 
   cernia: {
     name: 'Cernia',
-    tagline: 'Web Media Studio',
+    tagline: 'Desktop Video & Motion Graphics Editor',
+    status: 'IN DEVELOPMENT - v1.1.0-BETA',
     description:
-      'Download media across 10 platforms, compress to target size and convert video, audio, images or GIFs. No login, auto-deleted in 10 minutes.',
-    webUrl: 'https://cernia.c0mplex.site',
+      'Native Windows video and motion graphics editor built with C++20, Qt 6 Quick, FFmpeg C API, Direct3D 11 and WASAPI. Alight Motion-inspired layer stack in a Carbon Monochrome OLED UI.',
+    repoUrl: 'https://github.com/c0mplexunreal/Cernia-Desktop',
+    legacyUrl: 'https://github.com/c0mplexunreal/Cernia-Web',
     supportServerUrl: 'https://discord.gg/WJtaFq7NV6',
     logoPath: '/cernia-logo.svg',
-    platforms: [
-      'YouTube',
-      'TikTok',
-      'Instagram',
-      'Facebook',
-      'X',
-      'Pinterest',
-      'Reddit',
-      'Pixiv',
-      'Spotify',
-      'SoundCloud',
-    ],
     specs: [
-      { label: 'Sources', value: '10 Platforms' },
-      { label: 'Tools', value: 'Download / Compress / Convert' },
-      { label: 'GIF Engine', value: 'Target MB + Auto-Resize' },
-      { label: 'Privacy', value: '10m Auto-Delete' },
+      { label: 'Core', value: 'C++20 / Qt 6 Quick' },
+      { label: 'Media', value: 'FFmpeg / D3D11VA' },
+      { label: 'Encoding', value: 'NVENC / x264 / HEVC' },
+      { label: 'Audio', value: '48 kHz WASAPI' },
     ],
-    // Drop your own screenshots into bio-site/public/cernia/ anytime
-    gallery: [
+    features: [
       {
-        id: 'studio',
         code: '01',
-        title: 'Web Studio',
-        route: 'cernia.c0mplex.site',
-        liveUrl: 'https://cernia.c0mplex.site',
-        caption: 'Collapsible sidebar workspace with quick-launch access to all 10 platforms and core tools.',
-        highlights: ['3 Core Tools', 'No Login', '10m Auto-Delete'],
-        image: '/cernia/studio.webp',
+        title: 'Layer Stack Timeline',
+        detail: 'Video, Image, Audio, Text, Shapes, Null and 2.5D Camera layers with parenting, masking groups and batch edits.',
+        tags: ['Alight Motion 5.x', 'Masking', 'Parenting'],
       },
       {
-        id: 'download',
         code: '02',
-        title: 'Multi-Source Download',
-        route: 'cernia.c0mplex.site/download',
-        liveUrl: 'https://cernia.c0mplex.site/download',
-        caption: 'Dedicated pages per platform with stories, photo albums and standalone thumbnail/cover downloads.',
-        highlights: ['10 Platforms', 'Stories & Albums', 'Thumbnails'],
-        image: '/cernia/download.webp',
+        title: '6-Mode Graph Editor',
+        detail: 'Keyframe transforms, typography, speed ramps and FX using Cubic Bezier, Bounce, Elastic, Cycle, Random and Step curves.',
+        tags: ['Curves', 'Speed Ramp', 'Beat Markers'],
       },
       {
-        id: 'compress',
         code: '03',
-        title: 'Target-Size Compress',
-        route: 'cernia.c0mplex.site/compress',
-        liveUrl: 'https://cernia.c0mplex.site/compress',
-        caption: 'Shrink video, audio, images and GIFs down to an exact target size (up to 300 MB).',
-        highlights: ['Video / Audio / Img', 'Target MB', 'Max 300 MB'],
-        image: '/cernia/editor.webp',
+        title: '191 FX & 18 Blend Modes',
+        detail: 'Alight Motion effect library with D3D11 HLSL compute shaders and multi-threaded row-parallel processing across 12 categories.',
+        tags: ['191 Effects', 'HLSL Compute', 'Multi-Thread'],
       },
       {
-        id: 'convert',
         code: '04',
-        title: 'Convert & Video to GIF',
-        route: 'cernia.c0mplex.site/convert/video-to-gif',
-        liveUrl: 'https://cernia.c0mplex.site/convert/video-to-gif',
-        caption: 'Format conversion plus deep GIF tuning: FPS, crop, aspect ratio, quality and target-MB auto-resize.',
-        highlights: ['Up to 60s GIF', 'Deep Tuning', 'Auto-Resize'],
-        image: '/cernia/discord-kit.webp',
+        title: 'Native Hardware Pipeline',
+        detail: 'Automatic D3D11VA decoding, NVENC encoding with CPU fallback, portable bundles and full-res PNG Alpha export.',
+        tags: ['D3D11VA', 'NVENC', 'Win64'],
       },
     ],
   },
@@ -207,17 +175,45 @@ export const SITE_CONFIG = {
       handle: '@XunQuang653646',
       url: 'https://x.com/XunQuang653646',
     },
+    {
+      id: 'email',
+      label: 'Email',
+      handle: 'dtc255030027@ms.ictu.edu.vn',
+      url: 'mailto:dtc255030027@ms.ictu.edu.vn',
+    },
   ] satisfies SocialLinkItem[],
 
   projects: [
-    // {
-    //   id: 'sample-project',
-    //   name: 'Project Name',
-    //   year: '2026',
-    //   status: 'Shipped',
-    //   summary: 'Short one-line description.',
-    //   tags: ['WEB'],
-    //   url: 'https://example.com',
-    // },
+    {
+      id: 'cernia-desktop',
+      name: 'Cernia-Desktop',
+      year: '2026',
+      status: 'Active',
+      summary:
+        'Native Windows video and motion graphics editor built with C++20, Qt 6 Quick, FFmpeg, Direct3D 11 and WASAPI.',
+      tags: ['C++20', 'Qt 6', 'FFmpeg', 'D3D11'],
+      repoUrl: 'https://github.com/c0mplexunreal/Cernia-Desktop',
+    },
+    {
+      id: 'cernia-web',
+      name: 'Cernia-Web',
+      year: '2025–2026',
+      status: 'Archived',
+      summary:
+        'Web media studio for multi-platform downloading, target-size compression and format/GIF conversion.',
+      tags: ['Web', 'Media', 'FFmpeg'],
+      repoUrl: 'https://github.com/c0mplexunreal/Cernia-Web',
+    },
+    {
+      id: 'bio-site',
+      name: 'Bio-site',
+      year: '2026',
+      status: 'Open Source',
+      summary:
+        'Interactive 4-chapter personal dossier with WebGL DNA, live Discord/osu! integrations and audio-reactive UI.',
+      tags: ['React', 'TypeScript', 'Three.js', 'GSAP'],
+      url: 'https://c0mplex.site',
+      repoUrl: 'https://github.com/c0mplexunreal/Bio-site',
+    },
   ] satisfies ProjectItem[],
 } as const

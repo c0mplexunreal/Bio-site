@@ -71,11 +71,9 @@ export default function App() {
       setCopiedDiscord(true)
       window.setTimeout(() => setCopiedDiscord(false), 1800)
     } catch {
-      // Ignore clipboard errors
     }
   }
 
-  // Bind magnetic + glare once across all mounted chapter layers
   useEffect(() => {
     const root = stageRootRef.current
     if (!root) return
@@ -89,7 +87,6 @@ export default function App() {
     return () => cleanups.forEach((fn) => fn())
   }, [])
 
-  // Initial stacked-layer visibility setup + Intro entrance choreography
   useLayoutEffect(() => {
     layerRefs.current.forEach((layer, idx) => {
       if (!layer) return
@@ -101,7 +98,6 @@ export default function App() {
     })
   }, [])
 
-  // Play Intro chapter entrance once curtain parts
   useLayoutEffect(() => {
     const introLayer = layerRefs.current[0]
     if (!introLayer || !entranceReady || !canAnimate()) return
@@ -140,7 +136,6 @@ export default function App() {
     return () => ctx.revert()
   }, [entranceReady])
 
-  // Single unified GSAP cross-transition between persistent chapter layers (zero unmount/flash-back)
   const goToChapter = useCallback((nextIdx: number) => {
     const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, nextIdx))
     const prevIdx = chapterIdxRef.current
@@ -186,7 +181,6 @@ export default function App() {
     setIsTransitioning(true)
     activeTlRef.current?.kill()
 
-    // Ensure all other layers stay hidden
     layerRefs.current.forEach((layer, idx) => {
       if (!layer || idx === prevIdx || idx === clamped) return
       gsap.set(layer, { autoAlpha: 0, zIndex: 0, pointerEvents: 'none' })
@@ -231,7 +225,6 @@ export default function App() {
       scale: 0.96,
     })
 
-    // Simultaneous overlapping exit + entrance (no empty dead gap, no jump back)
     tl.to(
       outLayer,
       {
@@ -327,7 +320,6 @@ export default function App() {
     [goToChapter],
   )
 
-  // Wheel, Keyboard & Touch-Swipe Chapter Paging with trackpad inertia guard
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       const now = performance.now()
@@ -414,16 +406,12 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-canvas text-ink">
-      {/* Cinema Timecode Shutter Entrance Curtain */}
       <IntroCurtain onRevealStart={() => setEntranceReady(true)} />
 
-      {/* Custom osu! White Glow Cursor with Smooth Trail (Desktop Only) */}
       <OsuCursor />
 
-      {/* Floating Soundtrack Invite & Top-Right Mini Audio Dock */}
       <MusicDock audio={siteAudio} ready={entranceReady} chapterIdx={chapterIdx} />
 
-      {/* WebGL Bioluminescent 3D Particle DNA + UnrealBloom Scene (isolated so GPU errors never blank the page) */}
       <SceneErrorBoundary>
         <DnaWebGLScene
           chapterIdx={chapterIdx}
@@ -435,7 +423,6 @@ export default function App() {
         />
       </SceneErrorBoundary>
 
-      {/* Architectural Cinema Timeline Rails & Waveform Overlay */}
       <BeatmapField
         chapterIdx={chapterIdx}
         audioActive={Boolean(lanyard?.listening_to_spotify) || siteAudio.playing}
@@ -445,13 +432,11 @@ export default function App() {
         audioReactiveRef={siteAudio.reactiveRef}
       />
 
-      {/* Subtle Radial Obsidian Scrim so central text & hairlines always stand crisp over 3D DNA */}
       <div
         aria-hidden="true"
         className="dna-readability-scrim pointer-events-none fixed inset-0 z-[2]"
       />
 
-      {/* Giant Ghost Timecode Stamp Flashing Briefly on Chapter Transition */}
       <div
         ref={flashStampRef}
         aria-hidden="true"
@@ -460,7 +445,6 @@ export default function App() {
         00:00
       </div>
 
-      {/* Right-Edge Vertical Cinema Chapter Reel Indicator (Desktop) */}
       <aside
         aria-label="Chapter indicator"
         className="fixed right-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 xl:flex"
@@ -495,12 +479,10 @@ export default function App() {
         })}
       </aside>
 
-      {/* PERSISTENT STACKED 4-CHAPTER STAGE */}
       <div
         ref={stageRootRef}
         className="stage-readable relative z-10 h-[calc(100dvh-3rem)] w-full overflow-hidden"
       >
-        {/* CHAPTER 0 - 00:00 INTRO */}
         <div
           ref={(el) => {
             layerRefs.current[0] = el
@@ -522,7 +504,7 @@ export default function App() {
                 >
                   <span>TC 00:00 // PERSONAL DOSSIER</span>
                   <span>
-                    {SITE_CONFIG.profile.location} // {SITE_CONFIG.osu.modeLabel.toUpperCase()}
+                    {SITE_CONFIG.profile.location}
                   </span>
                 </div>
                 <div
@@ -609,7 +591,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* CHAPTER 1 - 00:15 CERNIA */}
         <div
           ref={(el) => {
             layerRefs.current[1] = el
@@ -652,7 +633,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* CHAPTER 2 - 00:30 OSU! */}
         <div
           ref={(el) => {
             layerRefs.current[2] = el
@@ -702,7 +682,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* CHAPTER 3 - 00:45 ARCHIVE & LINKS */}
         <div
           ref={(el) => {
             layerRefs.current[3] = el
@@ -769,7 +748,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="mt-5 grid grid-cols-1 border-l border-t border-white/12 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="mt-5 grid grid-cols-1 border-l border-t border-white/12 sm:grid-cols-2 lg:grid-cols-5">
                   <a
                     data-gs-stagger
                     href={SITE_CONFIG.discord.profileUrl}
@@ -825,12 +804,12 @@ export default function App() {
               >
                 <span>C0MPLEX.SITE // PERSONAL DOSSIER</span>
                 <a
-                  href={SITE_CONFIG.cernia.webUrl}
+                  href={SITE_CONFIG.cernia.repoUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="transition-colors hover:text-ink"
                 >
-                  BOT.C0MPLEX.SITE ↗
+                  CERNIA-DESKTOP ↗
                 </a>
               </footer>
             </section>
@@ -838,7 +817,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* Fixed Bottom Timecode & Beatmap Scrubber Rail */}
       <TimecodeScrubber
         scrollProgress={scrubberProgress}
         scrollDir={transitionDir}

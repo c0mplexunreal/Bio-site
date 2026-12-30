@@ -49,7 +49,6 @@ export function useOsuStats() {
         }))
       })
       .catch(() => {
-        // Static dev server or no osu! API env keys configured yet -> keep fallback
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

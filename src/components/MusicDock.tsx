@@ -5,17 +5,15 @@ import { canAnimate, gsap } from '../motion'
 
 interface MusicDockProps {
   audio: SiteAudioController
-  /** Wait until IntroCurtain parts before sliding in the invite card */
   ready: boolean
-  /** Active chapter index (0..3) for subtle matching hairline & glow accent */
   chapterIdx: number
 }
 
 const ACCENT_LINE = [
-  'bg-white/75', // 00:00 INTRO
-  'bg-sky-300/85', // 00:15 CERNIA
-  'bg-pink-300/85', // 00:30 OSU!
-  'bg-white/75', // 00:45 ARCHIVE
+  'bg-white/75',
+  'bg-sky-300/85',
+  'bg-pink-300/85',
+  'bg-white/75',
 ] as const
 
 const ACCENT_GLOW = [
@@ -41,14 +39,6 @@ interface VinylSleeve3DProps {
   onToggle?: () => void
 }
 
-/**
- * Interactive 3D Vinyl Sleeve + Sliding Spinning Vinyl Record:
- * - Full-color square album sleeve on left (elevated at +Z)
- * - Concentric-grooved black vinyl record peeking out on right (-Z), sliding
- *   further out and spinning smoothly when playing (pausing cleanly at angle)
- * - Real-time damped 3D mouse tilt (rotateX/rotateY) and dynamic specular sheen
- *   whenever the cursor moves over the sleeve or vinyl disc
- */
 function VinylSleeve3D({
   coverUrl,
   title,
@@ -132,7 +122,6 @@ function VinylSleeve3D({
       p.try = nx * 19
       p.tgx = (nx * 0.5 + 0.5) * 100
       p.tgy = (ny * 0.5 + 0.5) * 100
-      // Gentle micro-nudge while staying firmly seated inside the sleeve pocket
       p.targetNudge = nx > 0 ? 1.5 + nx * 2.5 : 0.8
       startLoop()
     }
@@ -158,7 +147,6 @@ function VinylSleeve3D({
   }, [])
 
   const isMd = size === 'md'
-  // Sleeve square + compact right-side space so the vinyl stays unified inside the jacket
   const sleevePx = isMd ? 'h-16 w-16' : 'h-12 w-12'
   const wrapWidth = isMd ? 'w-[96px] h-16' : 'w-[74px] h-12'
   const labelSize = isMd ? 'h-6 w-6' : 'h-[18px] w-[18px]'
@@ -184,13 +172,11 @@ function VinylSleeve3D({
       style={{ perspective: '760px' }}
       className={`relative shrink-0 select-none ${wrapWidth} ${onToggle ? 'cursor-pointer' : ''}`}
     >
-      {/* Unified 3D Tilting Vinyl Jacket + Record Sandwich */}
       <div
         ref={rigRef}
         style={{ transformStyle: 'preserve-3d' }}
         className="relative h-full w-full will-change-transform"
       >
-        {/* Ambient Full-Color Glow Behind Unified Sleeve & Disc */}
         <div
           aria-hidden="true"
           style={{
@@ -202,14 +188,12 @@ function VinylSleeve3D({
           }`}
         />
 
-        {/* Back Cardboard Jacket Layer (-2px) so vinyl is physically sandwiched inside */}
         <div
           aria-hidden="true"
           style={{ transform: 'translateZ(-2px)' }}
           className={`pointer-events-none absolute top-0 left-0 ${sleevePx} border border-white/15 bg-[#08080b] shadow-[4px_8px_18px_rgba(0,0,0,0.85)]`}
         />
 
-        {/* Vinyl Record Seated Tightly Inside Jacket (92% height, 0px Z plane) */}
         <div
           ref={discHoverRef}
           style={{ transform: 'translate3d(0px, 0, 0px)' }}
@@ -230,12 +214,10 @@ function VinylSleeve3D({
               }}
               className="vinyl-spin vinyl-grooves relative flex h-full w-full items-center justify-center rounded-full border border-white/22"
             >
-              {/* Inner Grooved Reflection Ring */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-[15%] rounded-full border border-white/10"
               />
-              {/* Full-Color Center Record Label */}
               <div
                 className={`relative ${labelSize} overflow-hidden rounded-full border border-white/25 bg-black shadow-inner`}
               >
@@ -246,7 +228,6 @@ function VinylSleeve3D({
                   className="h-full w-full object-cover"
                 />
               </div>
-              {/* Metallic Spindle Hole */}
               <span
                 aria-hidden="true"
                 className={`absolute ${holeSize} rounded-full border border-white/45 bg-[#070708]`}
@@ -255,7 +236,6 @@ function VinylSleeve3D({
           </div>
         </div>
 
-        {/* Front 3D Full-Color Album Sleeve (+2px) seamlessly overlapping the disc */}
         <div
           style={{
             transform: 'translateZ(2px)',
@@ -272,13 +252,11 @@ function VinylSleeve3D({
             className="h-full w-full object-cover"
           />
 
-          {/* Subtle right pocket opening lip shadow where the disc emerges */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 right-0 w-1.5 bg-gradient-to-l from-black/70 to-transparent"
           />
 
-          {/* Dynamic 3D Specular Sleeve Glare tracking pointer */}
           <div
             ref={glareRef}
             aria-hidden="true"
@@ -294,10 +272,6 @@ function VinylSleeve3D({
   )
 }
 
-/**
- * Top-right Floating Soundtrack Invite Card that morphs seamlessly into a
- * 3D Interactive Vinyl Sleeve Peek Mini Dock with hover/tap seek & volume tray.
- */
 export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
   const { music } = SITE_CONFIG
   const [mode, setMode] = useState<'hidden' | 'invite' | 'dock'>('hidden')
@@ -339,7 +313,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     }
   }, [])
 
-  // Close tray when tapping/clicking outside on mobile & desktop
   useEffect(() => {
     if (!trayOpen) return
     const onPointerDown = (e: PointerEvent) => {
@@ -384,7 +357,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     }, 240)
   }
 
-  // PHASE 1: FLOATING VINYL INVITE CARD (TOP-RIGHT)
   if (mode === 'invite') {
     return (
       <aside
@@ -455,7 +427,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
     )
   }
 
-  // PHASE 2: COMPACT 3D VINYL SLEEVE PEEK MINI DOCK (TOP-RIGHT)
   return (
     <div
       ref={cardRef}
@@ -463,7 +434,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
       onPointerLeave={scheduleCloseTray}
       className="fixed top-3.5 right-4 z-40 flex flex-col items-end sm:top-4 sm:right-6"
     >
-      {/* Compact 3D Vinyl Sleeve Peek Dock */}
       <div className="relative flex items-center gap-3 border border-white/15 bg-panel/88 py-1.5 pr-2 pl-2 shadow-[0_14px_38px_-16px_rgba(0,0,0,0.95)] backdrop-blur-md transition-colors hover:border-white/35">
         <div
           aria-hidden="true"
@@ -472,7 +442,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           }`}
         />
 
-        {/* Interactive 3D Album Sleeve + Peeking Spinning Vinyl Disc */}
         <VinylSleeve3D
           coverUrl={music.coverUrl}
           title={music.title}
@@ -482,7 +451,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           onToggle={() => void audio.toggle()}
         />
 
-        {/* Track Label & Mini Status */}
         <button
           type="button"
           onClick={() => setTrayOpen((v) => !v)}
@@ -507,7 +475,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           </p>
         </button>
 
-        {/* Play / Pause Button */}
         <button
           type="button"
           onClick={() => void audio.toggle()}
@@ -526,7 +493,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           )}
         </button>
 
-        {/* Expand Controls Button */}
         <button
           type="button"
           onClick={() => setTrayOpen((v) => !v)}
@@ -547,7 +513,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
         </button>
       </div>
 
-      {/* Expandable Seek & Volume Control Tray */}
       <div
         className={`mt-1.5 w-[274px] origin-top-right border border-white/15 bg-panel/95 p-3 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] backdrop-blur-md transition-all duration-200 ${
           trayOpen
@@ -565,7 +530,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           </span>
         </div>
 
-        {/* Interactive Seek Progress Bar */}
         <div className="mt-3">
           <input
             type="range"
@@ -586,7 +550,6 @@ export function MusicDock({ audio, ready, chapterIdx }: MusicDockProps) {
           </div>
         </div>
 
-        {/* Volume Slider + Mute Toggle */}
         <div className="mt-2.5 flex items-center gap-2.5 border-t border-white/10 pt-2.5">
           <button
             type="button"

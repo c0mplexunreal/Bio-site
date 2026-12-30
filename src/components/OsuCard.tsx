@@ -98,7 +98,6 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
 
   return (
     <div ref={cardRef} className="editorial-glare border border-white/12 bg-panel">
-      {/* Top Status Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3 font-mono text-[10px] tracking-[0.24em] text-muted uppercase sm:px-7">
         <span className="inline-flex items-center gap-2 text-ink">
           <OsuMark className="h-3.5 w-3.5" />
@@ -114,7 +113,6 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
         </span>
       </div>
 
-      {/* Player Identity Header */}
       <div className="relative overflow-hidden border-b border-white/10 px-5 py-6 sm:px-7">
         {profile.coverUrl && (
           <>
@@ -169,7 +167,7 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
                 </span>
               </div>
               <p className="mt-1.5 font-mono text-xs text-muted">
-                #{profile.userId} // {SITE_CONFIG.osu.modeLabel}
+                #{profile.userId}
                 {profile.joinDate
                   ? ` // SINCE ${new Date(profile.joinDate).getFullYear()}`
                   : ''}
@@ -190,7 +188,6 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
         </div>
       </div>
 
-      {/* Primary KPI Row */}
       <div className="grid grid-cols-2 border-b border-white/10 md:grid-cols-4">
         <div data-gs-stagger className="border-b border-r border-white/10 bg-canvas/45 px-5 py-5 md:border-b-0 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">
@@ -226,7 +223,6 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
         </div>
       </div>
 
-      {/* Detailed Stats Row */}
       <div className="grid grid-cols-2 border-b border-white/10 md:grid-cols-4">
         <div className="border-b border-r border-white/10 px-5 py-4 md:border-b-0 sm:px-6">
           <p className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">
@@ -262,7 +258,6 @@ export function OsuCard({ profile, active = true }: OsuCardProps) {
         </div>
       </div>
 
-      {/* Grades & Level Bar */}
       <div className="grid gap-6 px-5 py-5 lg:grid-cols-12 sm:px-7">
         <div className="lg:col-span-7">
           <p className="font-mono text-[10px] tracking-[0.22em] text-muted uppercase">

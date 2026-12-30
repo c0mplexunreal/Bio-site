@@ -7,11 +7,6 @@ interface IntroCurtainProps {
 
 const TITLE_CHARS = ['C', '0', 'M', 'P', 'L', 'E', 'X']
 
-/**
- * GSAP cinema shutter entrance (~1.05s total):
- * Ticks timecode 00:00:00 -> 00:00:24 with kinetic wordmark lock-in and hairline sweep,
- * then splits two obsidian shutter blades right as the hero timeline starts underneath.
- */
 export function IntroCurtain({ onRevealStart }: IntroCurtainProps) {
   const [visible, setVisible] = useState(() => canAnimate())
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -77,7 +72,6 @@ export function IntroCurtain({ onRevealStart }: IntroCurtainProps) {
         )
     }, root)
 
-    // Hard failsafe so a throttled background tab or interrupted rAF can never trap the black curtain
     const failsafe = window.setTimeout(() => {
       onRevealRef.current?.()
       setVisible(false)

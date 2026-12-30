@@ -8,13 +8,6 @@ interface KineticTitleProps {
 
 const SCRAMBLE_POOL = '0123456789ABCDEFX'
 
-/**
- * GSAP cinema split-reel kinetic typography for the c0mplex masthead:
- * - Masked 3D rotateX + Y slot-in entrance with timecode glyph lock-in
- * - Per-character vertical reel flip + elastic neighbor lift on hover
- * - GSAP sliding playhead cursor bar tracking active letter smoothly
- * - Click anywhere on title to trigger an interruptible elastic wave roll
- */
 export function KineticTitle({ text, ready }: KineticTitleProps) {
   const chars = Array.from(text)
   const [displayChars, setDisplayChars] = useState<string[]>(chars)
@@ -23,7 +16,6 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
   const charRefs = useRef<Array<HTMLSpanElement | null>>([])
   const underlineRef = useRef<HTMLSpanElement | null>(null)
 
-  // Brief crisp glyph lock-in when entrance curtain unveils
   useEffect(() => {
     if (!ready) return
     if (!canAnimate()) {
@@ -55,7 +47,6 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
     return () => window.cancelAnimationFrame(raf)
   }, [ready, text])
 
-  // GSAP masked 3D slot-in entrance
   useLayoutEffect(() => {
     const root = containerRef.current
     if (!root || !ready) return
@@ -179,7 +170,6 @@ export function KineticTitle({ text, ready }: KineticTitleProps) {
         )
       })}
 
-      {/* GSAP Smooth Sliding Playhead Underline */}
       <span
         ref={underlineRef}
         aria-hidden="true"

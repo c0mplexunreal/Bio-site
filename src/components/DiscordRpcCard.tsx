@@ -67,9 +67,6 @@ function getClientTags(lanyard: LanyardData | null): string[] {
   return clients
 }
 
-/**
- * Detailed Discord Rich Presence (RPC) & Spotify Telemetry Card via Lanyard.
- */
 export function DiscordRpcCard({
   lanyard,
   connected,
@@ -103,7 +100,6 @@ export function DiscordRpcCard({
   const primaryRpc = richActivities[0] ?? null
   const spotify = lanyard?.listening_to_spotify ? lanyard.spotify : null
 
-  // Spotify progress calculation
   let spotifyElapsed = 0
   let spotifyTotal = 0
   let spotifyPct = 0
@@ -115,7 +111,6 @@ export function DiscordRpcCard({
 
   return (
     <div className="border border-white/12 bg-panel">
-      {/* Identity & Status Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-3.5">
           <div className="relative h-11 w-11 shrink-0 rounded-xl bg-gradient-to-b from-white/25 to-white/[0.05] p-[2px] shadow-[0_0_18px_-4px_rgba(255,255,255,0.22)]">
@@ -163,7 +158,6 @@ export function DiscordRpcCard({
         </button>
       </div>
 
-      {/* Primary Game / App Rich Presence */}
       {primaryRpc && (
         <div className="border-t border-white/10 bg-canvas/45 px-4 py-3.5">
           <div className="flex items-center gap-3.5">
@@ -224,7 +218,6 @@ export function DiscordRpcCard({
         </div>
       )}
 
-      {/* Live Spotify Rich Presence */}
       {spotify && (
         <div className="border-t border-white/10 bg-canvas/45 px-4 py-3.5">
           <div className="flex items-center gap-3.5">
@@ -274,7 +267,6 @@ export function DiscordRpcCard({
         </div>
       )}
 
-      {/* Subtle Idle Footer when no Game/Spotify is Active */}
       {!primaryRpc && !spotify && (
         <div className="flex items-center justify-between border-t border-white/10 bg-canvas/35 px-4 py-2.5 font-mono text-[10px] tracking-[0.2em] text-muted/80 uppercase">
           <span>{connected ? 'DISCORD LIVE' : 'DISCORD'}</span>
